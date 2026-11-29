@@ -9,6 +9,12 @@ from pvp_utils import format_si_3sf, save_rosters_to_github, sum_roster_power
 from ocr_util import extract_enemies_batch 
 
 
+# catch bad arrivals
+if not st.session_state.get("arrival"):
+  st.switch_page("streamlit_app.py")
+  st.stop()
+
+
 st.title("Roster Editor")
 st.write(
     "Update rosters or ranks here. Changes stay in your session until you"
