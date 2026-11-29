@@ -263,20 +263,20 @@ def compute_egg_pillar(
     projected_summons = egg_cur + expected_new_eggs
 
     next_asc = cur_asc + 1
-    lvl36_next_row = egg_map.get(f"36_0_{next_asc}") if cur_asc < 3 else None
+    lvl38_next_row = egg_map.get(f"38_0_{next_asc}") if cur_asc < 3 else None
 
     can_ascend = (
         cur_asc < 3
-        and lvl36_next_row is not None
+        and lvl38_next_row is not None
         and projected_summons >= float(lvl36_next_row["Total required"])
     )
 
     if can_ascend:
       skip_asc = cur_asc + 2
-      lvl36_skip_row = egg_map.get(f"36_0_{skip_asc}") if skip_asc <= 3 else None
+      lvl38_skip_row = egg_map.get(f"38_0_{skip_asc}") if skip_asc <= 3 else None
       skipped_tier = (
-          lvl36_skip_row is not None
-          and projected_summons >= float(lvl36_skip_row["Total required"])
+          lvl38_skip_row is not None
+          and projected_summons >= float(lvl38_skip_row["Total required"])
       )
 
       total_mergers_if_asc = mergers_avail + expected_new_eggs + (
