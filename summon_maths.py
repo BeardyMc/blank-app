@@ -5,6 +5,18 @@ import streamlit as st
 REPO_ROOT = Path(__file__).resolve().parent
 DATA_DIR = REPO_ROOT / "data"
 
+RARITY_COLS = [
+    "Common",
+    "Rare",
+    "Epic",
+    "Legendary",
+    "Ultimate",
+    "Mythic",
+    "Heroic",
+    "Infinite",
+    "Eternal",
+]
+
 SUMMARY_COLS = [
     "player_name",
     "Skill ticket points without ascending",
@@ -15,6 +27,10 @@ SUMMARY_COLS = [
     "Mount summon points if ascending",
     "Mount mergers if ascending",
 ]
+
+SKILL_POINTS_PER_SUMMON = 225.0
+SKILL_SUMMONS_PER_BATCH = 5
+MAX_SKILL_EFFICIENCY_COST = 140.0
 
 
 def _prep_summon_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict]]:
@@ -27,6 +43,10 @@ def _prep_summon_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict]]
   clean["Total required"] = (
       pd.to_numeric(clean["Total required"], errors="coerce").fillna(0).astype(int)
   )
+  for col in RARITY_COLS:
+    if col in clean.columns:
+      clean[col] = pd.to_numeric(clean[col], errors="coerce").fillna(0.0)
+
   clean = clean.sort_values("Total required").reset_index(drop=True)
   by_level = clean.set_index("Level").to_dict(orient="index")
   return clean, by_level
@@ -43,16 +63,10 @@ def load_summon_tables(
       "mount": base / "mount_summons.csv",
   }
   return {pillar: _prep_summon_table(pd.read_csv(path)) for pillar, path in files.items()}
- 
 
 
 def parse_current_summons(lvl_str: str, by_level: dict[str, dict]) -> tuple[int, dict]:
-  """Converts '{level}_{summon}_{ascension}' into cumulative summons done so far.
-
-    Matches '{level}_0_{ascension}' in 'Level'. If 'summon' is within [0, row['Summon']),
-    adds 'summon' to 'Total required'; if 'summon' >= row['Summon'] (or invalid/at cap),
-    resets summon offset to 0.
-    """
+  """Converts '{level}_{summon}_{ascension}' into cumulative summons done so far."""
   parts = str(lvl_str or "").strip().split("_")
   if len(parts) != 3:
     anchor_row = by_level.get("1_0_0", {"Summon": 0, "Total required": 0})
@@ -72,11 +86,8 @@ def parse_current_summons(lvl_str: str, by_level: dict[str, dict]) -> tuple[int,
 
   step_cap = int(row["Summon"])
   base_total = int(row["Total required"])
-
-  # Sanity check: only add summon_offset if strictly less than summons required in this level
   valid_offset = summon_offset if 0 <= summon_offset < step_cap else 0
-  current_total_summons = base_total + valid_offset
-  return current_total_summons, row
+  return base_total + valid_offset, row
 
 
 def find_reached_row(target_summons: int, sorted_df: pd.DataFrame) -> pd.Series:
@@ -87,64 +98,179 @@ def find_reached_row(target_summons: int, sorted_df: pd.DataFrame) -> pd.Series:
   return reached.iloc[-1]
 
 
+def _get_max_unlocked_rarity(row: pd.Series) -> tuple[str, float]:
+  """Returns (highest_rarity_name, chance_pct) for non-zero rarity columns on a row."""
+  active_name, active_val = "Common", float(row.get("Common", 0.0))
+  for col in RARITY_COLS:
+    if col in row.index and float(row[col]) > 0.0:
+      active_name = col
+      active_val = float(row[col])
+  return active_name, active_val
+
+
+def _parse_ascension(lvl_str: str) -> int:
+  parts = str(lvl_str or "1_0_0").strip().split("_")
+  if len(parts) == 3:
+    try:
+      return max(0, min(3, int(parts[2].strip())))
+    except ValueError:
+      return 0
+  return 0
+
+
+def compute_skill_pillar(
+    players_df: pd.DataFrame,
+    skill_df: pd.DataFrame,
+    skill_map: dict[str, dict],
+) -> tuple[dict[str, dict[str, float]], pd.DataFrame]:
+  """Computes per-player skill points and an ascension-eligible ranking table.
+
+    Returns:
+      per_player_skill: {player_name: {"no_asc": float, "if_asc": float}}
+      ascend_candidates_df: sorted table of players able to ascend safely
+    """
+  per_player_skill: dict[str, dict[str, float]] = {}
+  candidates: list[dict] = []
+
+  for _, player in players_df.iterrows():
+    name = str(player.get("player_name") or "Unknown").strip()
+    raw_lvl = str(player.get("skill_level") or "1_0_0").strip()
+    cur_asc = _parse_ascension(raw_lvl)
+    skill_cur, _ = parse_current_summons(raw_lvl, skill_map)
+
+    cost = float(player.get("skill_summon_cost") or 0.0)
+    tickets = float(player.get("skill_tickets") or 0.0)
+
+    if cost > 0:
+      summons_avail = SKILL_SUMMONS_PER_BATCH * int(tickets // cost)
+      efficiency_pct = (MAX_SKILL_EFFICIENCY_COST / cost) * 100.0
+    else:
+      summons_avail = 0
+      efficiency_pct = 0.0
+
+    # Max ascension (3): no level cap / level-36 power-dip gate
+    if cur_asc >= 3:
+      pts = SKILL_POINTS_PER_SUMMON * summons_avail
+      per_player_skill[name] = {"no_asc": pts, "if_asc": pts}
+      continue
+
+    cap_cur_row = skill_map.get(f"100_0_{cur_asc}")
+    cap_cur_total = int(cap_cur_row["Total required"]) if cap_cur_row else skill_cur
+    summons_to_cap = max(0, cap_cur_total - skill_cur)
+
+    used_no_asc = min(summons_avail, summons_to_cap)
+    pts_no_asc = SKILL_POINTS_PER_SUMMON * used_no_asc
+
+    # Simulate ascending through subsequent tiers (gated on reaching lvl 36 in each next tier)
+    total_used_if_asc = used_no_asc
+    rem = max(0, summons_avail - used_no_asc)
+    ascended_at_least_once = False
+    final_summon_total = skill_cur + used_no_asc
+
+    for next_asc in range(cur_asc + 1, 4):
+      if rem <= 0:
+        break
+
+      start_row = skill_map.get(f"1_0_{next_asc}")
+      lvl36_row = skill_map.get(f"36_0_{next_asc}")
+      if not start_row or not lvl36_row:
+        break
+
+      start_req = int(start_row["Total required"])
+      lvl36_req = int(lvl36_row["Total required"])
+      needed_for_lvl36 = max(0, lvl36_req - start_req)
+
+      # Stop before entering next_asc if player can't safely reach lvl 36 there
+      if rem < needed_for_lvl36:
+        break
+
+      ascended_at_least_once = True
+      if next_asc < 3:
+        cap_next_row = skill_map.get(f"100_0_{next_asc}")
+        cap_next_req = int(cap_next_row["Total required"]) if cap_next_row else start_req
+        max_in_tier = max(0, cap_next_req - start_req)
+        spend = min(rem, max_in_tier)
+        total_used_if_asc += spend
+        rem -= spend
+        final_summon_total = start_req + spend
+      else:
+        # Ascension 3 has no level-100 cap
+        spend = rem
+        total_used_if_asc += spend
+        rem = 0
+        final_summon_total = start_req + spend
+
+    if ascended_at_least_once:
+      pts_if_asc = SKILL_POINTS_PER_SUMMON * total_used_if_asc
+      reached_row = find_reached_row(final_summon_total, skill_df)
+      max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
+
+      candidates.append({
+          "Player": name,
+          "Skill Points (Ascend)": pts_if_asc,
+          "Points Gain vs No Ascend": pts_if_asc - pts_no_asc,
+          "Final Level": str(reached_row["Level"]),
+          "Max Tier": max_tier_name,
+          "Max Tier %": round(max_tier_pct, 2),
+          "Efficiency %": round(efficiency_pct, 2),
+          "Summon Cost": int(cost) if cost > 0 else 0,
+      })
+    else:
+      pts_if_asc = 0.0
+
+    per_player_skill[name] = {"no_asc": pts_no_asc, "if_asc": pts_if_asc}
+
+  candidates_df = pd.DataFrame(candidates)
+  if not candidates_df.empty:
+    candidates_df = candidates_df.sort_values(
+        by=["Efficiency %", "Skill Points (Ascend)"],
+        ascending=[False, False],
+    ).reset_index(drop=True)
+
+  return per_player_skill, candidates_df
+
+
 def compute_player_summary(
     players_df: pd.DataFrame,
     summon_tables: dict[str, tuple[pd.DataFrame, dict[str, dict]]],
 ) -> pd.DataFrame:
   """Builds the per-player summary table sequentially across all players."""
-  skill_df, skill_map = summon_tables["skill"]
+  _, skill_map = summon_tables["skill"]
+  skill_df, _ = summon_tables["skill"]
   egg_df, egg_map = summon_tables["egg"]
   mount_df, mount_map = summon_tables["mount"]
 
+  per_player_skill, _ = compute_skill_pillar(players_df, skill_df, skill_map)
   results = []
 
   for _, player in players_df.iterrows():
-    name = player.get("player_name", "Unknown")
+    name = str(player.get("player_name") or "Unknown").strip()
+    skill_scores = per_player_skill.get(name, {"no_asc": 0.0, "if_asc": 0.0})
 
-    # --- 1. SKILLS ---
-    skill_cur, _ = parse_current_summons(player.get("skill_level", "1_0_0"), skill_map)
-    skill_cost = max(1.0, float(player.get("skill_summon_cost") or 1.0))
-    skill_tickets = float(player.get("skill_tickets") or 0.0)
-    skill_summons_gain = int(skill_tickets // skill_cost)
-    skill_target_row = find_reached_row(skill_cur + skill_summons_gain, skill_df)
-
-    # TODO: Replace with your exact skill point formulas using skill_summons_gain & skill_target_row
-    skill_pts_no_asc = float(skill_summons_gain)
-    skill_pts_if_asc = float(skill_summons_gain)
-
-    # --- 2. EGGS / PETS ---
+    # --- 2. EGGS / PETS (placeholder until egg rules are wired) ---
     egg_cur, _ = parse_current_summons(player.get("egg_summon_lvl", "1_0_0"), egg_map)
     pets_to_merge = float(player.get("pets_to_merge") or 0.0)
-    eggshells = float(player.get("Eggshells") or 0.0)
     egg_target_row = find_reached_row(egg_cur, egg_df)
-
-    # TODO: Replace with your exact egg merger & pet ascension formulas
-    egg_pts_mergers = float(pets_to_merge) + float(eggshells) * 0.0
+    egg_pts_mergers = pets_to_merge
     ascend_pet_tier = str(egg_target_row["Level"])
 
-    # --- 3. MOUNTS ---
+    # --- 3. MOUNTS (placeholder until mount rules are wired) ---
     mount_cur, _ = parse_current_summons(player.get("mount_summon_lvl", "1_0_0"), mount_map)
     clockwinders = float(player.get("mount_clockwinders") or 0.0)
     mount_mergers = float(player.get("mount_mergers") or 0.0)
-    mount_target_row = find_reached_row(mount_cur + int(clockwinders), mount_df)
-
-    # TODO: Replace with your exact mount summon & merger formulas
-    mount_pts_no_asc = float(clockwinders)
-    mount_pts_if_asc = float(clockwinders)
-    mount_mergers_if_asc = float(mount_mergers)
+    _ = find_reached_row(mount_cur + int(clockwinders), mount_df)
 
     results.append({
         "player_name": name,
-        "Skill ticket points without ascending": skill_pts_no_asc,
-        "Skill ticket points if ascend": skill_pts_if_asc,
+        "Skill ticket points without ascending": skill_scores["no_asc"],
+        "Skill ticket points if ascend": skill_scores["if_asc"],
         "Egg Points from mergers": egg_pts_mergers,
         "Ascend pet tier": ascend_pet_tier,
-        "Mount summon points without ascending": mount_pts_no_asc,
-        "Mount summon points if ascending": mount_pts_if_asc,
-        "Mount mergers if ascending": mount_mergers_if_asc,
+        "Mount summon points without ascending": clockwinders,
+        "Mount summon points if ascending": clockwinders,
+        "Mount mergers if ascending": mount_mergers,
     })
 
   if not results:
     return pd.DataFrame(columns=SUMMARY_COLS)
   return pd.DataFrame(results)[SUMMARY_COLS]
-
