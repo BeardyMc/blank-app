@@ -96,7 +96,7 @@ with st.form("clan_resources_form"):
   with s5:
     skill_level1 = st.number_input(
         "Skill Level",
-        min_value=0,
+        min_value=1,
         step=1,
         max_value=150,
         value=ex_L
@@ -150,7 +150,7 @@ with st.form("clan_resources_form"):
   with e4:
     egg_summon_lvl1 = st.number_input(
         "Egg Summon Lvl",
-        min_value=0,
+        min_value=1,
         step=1,
         max_value=150, 
         value=ex_e1
@@ -214,7 +214,7 @@ with st.form("clan_resources_form"):
   with m5:
     mount_summon_lvl1 = st.number_input(
         "Mount Summon Lvl",
-        min_value=0,
+        min_value=1,
         step=1,
         max_value=150, 
         value=ex_e1
