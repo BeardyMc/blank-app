@@ -6,6 +6,7 @@ if not st.session_state.get("arrival"):
   st.switch_page("streamlit_app.py")
   st.stop()
 
+st.write(st.session_state)
 
 st.title("War Points Summary")
 
