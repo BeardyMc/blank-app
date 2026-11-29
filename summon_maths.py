@@ -33,6 +33,16 @@ SKILL_SUMMONS_PER_BATCH = 5
 MAX_SKILL_EFFICIENCY_COST = 140.0
 
 
+def format_display_level(level_str: str) -> str:
+  """Formats '36_0_2' or '36_95_2' as '36 2⭐' without sub-step counts."""
+  parts = str(level_str or "1_0_0").strip().split("_")
+  if len(parts) >= 3:
+    lvl = parts[0].strip()
+    asc = parts[2].strip()
+    return f"{lvl} {asc}⭐"
+  return str(level_str or "").strip()
+
+
 def _prep_summon_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict]]:
   """Normalizes summon CSV columns and returns (sorted_df, level_lookup_dict)."""
   clean = df.copy()
@@ -208,8 +218,7 @@ def compute_skill_pillar(
       candidates.append({
           "Player": name,
           "Skill Points (Ascend)": pts_if_asc,
-          "Points Gain vs No Ascend": pts_if_asc - pts_no_asc,
-          "Final Level": str(reached_row["Level"]),
+          "Final Level": format_display_level(str(reached_row["Level"])),
           "Max Tier": max_tier_name,
           "Max Tier %": round(max_tier_pct, 2),
           "Efficiency %": round(efficiency_pct, 2),
