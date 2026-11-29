@@ -32,15 +32,10 @@ SKILL_POINTS_PER_SUMMON = 225.0
 SKILL_SUMMONS_PER_BATCH = 5
 MAX_SKILL_EFFICIENCY_COST = 140.0
 
-
-def format_display_level(level_str: str) -> str:
-  """Formats '36_0_2' or '36_95_2' as '36 2⭐' without sub-step counts."""
-  parts = str(level_str or "1_0_0").strip().split("_")
-  if len(parts) >= 3:
-    lvl = parts[0].strip()
-    asc = parts[2].strip()
-    return f"{lvl} {asc}⭐"
-  return str(level_str or "").strip()
+EGG_SUMMON_COST = 100.0
+EGG_POINTS_PER_MERGE = 2250.0
+EGG_SKIP_ASCENSION_SUMMONS = 1935.0
+MAX_EGG_EXTRA_CHANCE = 50.0
 
 
 def _prep_summon_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict]]:
@@ -108,6 +103,16 @@ def find_reached_row(target_summons: int, sorted_df: pd.DataFrame) -> pd.Series:
   return reached.iloc[-1]
 
 
+def format_display_level(level_str: str) -> str:
+  """Formats '36_0_2' or '36_95_2' as '36 2⭐' without sub-step counts."""
+  parts = str(level_str or "1_0_0").strip().split("_")
+  if len(parts) >= 3:
+    lvl = parts[0].strip()
+    asc = parts[2].strip()
+    return f"{lvl} {asc}⭐"
+  return str(level_str or "").strip()
+
+
 def _get_max_unlocked_rarity(row: pd.Series) -> tuple[str, float]:
   """Returns (highest_rarity_name, chance_pct) for non-zero rarity columns on a row."""
   active_name, active_val = "Common", float(row.get("Common", 0.0))
@@ -133,12 +138,7 @@ def compute_skill_pillar(
     skill_df: pd.DataFrame,
     skill_map: dict[str, dict],
 ) -> tuple[dict[str, dict[str, float]], pd.DataFrame]:
-  """Computes per-player skill points and an ascension-eligible ranking table.
-
-    Returns:
-      per_player_skill: {player_name: {"no_asc": float, "if_asc": float}}
-      ascend_candidates_df: sorted table of players able to ascend safely
-    """
+  """Computes per-player skill points and an ascension-eligible ranking table."""
   per_player_skill: dict[str, dict[str, float]] = {}
   candidates: list[dict] = []
 
@@ -158,7 +158,6 @@ def compute_skill_pillar(
       summons_avail = 0
       efficiency_pct = 0.0
 
-    # Max ascension (3): no level cap / level-36 power-dip gate
     if cur_asc >= 3:
       pts = SKILL_POINTS_PER_SUMMON * summons_avail
       per_player_skill[name] = {"no_asc": pts, "if_asc": pts}
@@ -171,7 +170,6 @@ def compute_skill_pillar(
     used_no_asc = min(summons_avail, summons_to_cap)
     pts_no_asc = SKILL_POINTS_PER_SUMMON * used_no_asc
 
-    # Simulate ascending through subsequent tiers (gated on reaching lvl 36 in each next tier)
     total_used_if_asc = used_no_asc
     rem = max(0, summons_avail - used_no_asc)
     ascended_at_least_once = False
@@ -190,7 +188,6 @@ def compute_skill_pillar(
       lvl36_req = int(lvl36_row["Total required"])
       needed_for_lvl36 = max(0, lvl36_req - start_req)
 
-      # Stop before entering next_asc if player can't safely reach lvl 36 there
       if rem < needed_for_lvl36:
         break
 
@@ -204,7 +201,6 @@ def compute_skill_pillar(
         rem -= spend
         final_summon_total = start_req + spend
       else:
-        # Ascension 3 has no level-100 cap
         spend = rem
         total_used_if_asc += spend
         rem = 0
@@ -218,6 +214,7 @@ def compute_skill_pillar(
       candidates.append({
           "Player": name,
           "Skill Points (Ascend)": pts_if_asc,
+          "Points Gain vs No Ascend": pts_if_asc - pts_no_asc,
           "Final Level": format_display_level(str(reached_row["Level"])),
           "Max Tier": max_tier_name,
           "Max Tier %": round(max_tier_pct, 2),
@@ -239,29 +236,106 @@ def compute_skill_pillar(
   return per_player_skill, candidates_df
 
 
+def compute_egg_pillar(
+    players_df: pd.DataFrame,
+    egg_df: pd.DataFrame,
+    egg_map: dict[str, dict],
+) -> tuple[dict[str, dict], pd.DataFrame]:
+  """Computes per-player egg merger/ascension points and ascension candidates."""
+  per_player_egg: dict[str, dict] = {}
+  candidates: list[dict] = []
+
+  for _, player in players_df.iterrows():
+    name = str(player.get("player_name") or "Unknown").strip()
+    raw_lvl = str(player.get("egg_summon_lvl") or "1_0_0").strip()
+    cur_asc = _parse_ascension(raw_lvl)
+    egg_cur, _ = parse_current_summons(raw_lvl, egg_map)
+
+    mergers_avail = float(player.get("pets_to_merge") or 0.0)
+    eggshells = float(player.get("Eggshells") or 0.0)
+    extra_chance = max(0.0, min(MAX_EGG_EXTRA_CHANCE, float(player.get("egg_summon_chance") or 0.0)))
+
+    pts_no_asc = EGG_POINTS_PER_MERGE * mergers_avail
+    efficiency_pct = ((100.0 + extra_chance) / (100.0 + MAX_EGG_EXTRA_CHANCE)) * 100.0
+
+    base_eggs_from_shells = float(int(max(0.0, eggshells) // EGG_SUMMON_COST))
+    expected_new_eggs = base_eggs_from_shells * (1.0 + extra_chance / 100.0)
+    projected_summons = egg_cur + expected_new_eggs
+
+    next_asc = cur_asc + 1
+    lvl36_next_row = egg_map.get(f"36_0_{next_asc}") if cur_asc < 3 else None
+
+    can_ascend = (
+        cur_asc < 3
+        and lvl36_next_row is not None
+        and projected_summons >= float(lvl36_next_row["Total required"])
+    )
+
+    if can_ascend:
+      skip_asc = cur_asc + 2
+      lvl36_skip_row = egg_map.get(f"36_0_{skip_asc}") if skip_asc <= 3 else None
+      skipped_tier = (
+          lvl36_skip_row is not None
+          and projected_summons >= float(lvl36_skip_row["Total required"])
+      )
+
+      total_mergers_if_asc = mergers_avail + expected_new_eggs + (
+          EGG_SKIP_ASCENSION_SUMMONS if skipped_tier else 0.0
+      )
+      pts_if_asc = EGG_POINTS_PER_MERGE * total_mergers_if_asc
+
+      reached_row = find_reached_row(int(projected_summons), egg_df)
+      tier_label = format_display_level(str(reached_row["Level"]))
+      max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
+
+      candidates.append({
+          "Player": name,
+          "Egg Points (Ascend)": pts_if_asc,
+          "Expected Eggs from Shells": round(expected_new_eggs, 2),
+          "Skipped Ascension": "Yes" if skipped_tier else "No",
+          "Ascend Pet Tier": tier_label,
+          "Max Tier": max_tier_name,
+          "Max Tier %": round(max_tier_pct, 2),
+          "Efficiency %": round(efficiency_pct, 2),
+          "Extra Chance %": int(extra_chance),
+      })
+    else:
+      pts_if_asc = 0.0
+      tier_label = "—"
+
+    per_player_egg[name] = {
+        "no_asc": pts_no_asc,
+        "if_asc": pts_if_asc,
+        "tier": tier_label,
+    }
+
+  candidates_df = pd.DataFrame(candidates)
+  if not candidates_df.empty:
+    candidates_df = candidates_df.sort_values(
+        by=["Efficiency %", "Egg Points (Ascend)"],
+        ascending=[False, False],
+    ).reset_index(drop=True)
+
+  return per_player_egg, candidates_df
+
+
 def compute_player_summary(
     players_df: pd.DataFrame,
     summon_tables: dict[str, tuple[pd.DataFrame, dict[str, dict]]],
 ) -> pd.DataFrame:
   """Builds the per-player summary table sequentially across all players."""
-  _, skill_map = summon_tables["skill"]
-  skill_df, _ = summon_tables["skill"]
+  skill_df, skill_map = summon_tables["skill"]
   egg_df, egg_map = summon_tables["egg"]
   mount_df, mount_map = summon_tables["mount"]
 
   per_player_skill, _ = compute_skill_pillar(players_df, skill_df, skill_map)
+  per_player_egg, _ = compute_egg_pillar(players_df, egg_df, egg_map)
   results = []
 
   for _, player in players_df.iterrows():
     name = str(player.get("player_name") or "Unknown").strip()
     skill_scores = per_player_skill.get(name, {"no_asc": 0.0, "if_asc": 0.0})
-
-    # --- 2. EGGS / PETS (placeholder until egg rules are wired) ---
-    egg_cur, _ = parse_current_summons(player.get("egg_summon_lvl", "1_0_0"), egg_map)
-    pets_to_merge = float(player.get("pets_to_merge") or 0.0)
-    egg_target_row = find_reached_row(egg_cur, egg_df)
-    egg_pts_mergers = pets_to_merge
-    ascend_pet_tier = str(egg_target_row["Level"])
+    egg_scores = per_player_egg.get(name, {"no_asc": 0.0, "if_asc": 0.0, "tier": "—"})
 
     # --- 3. MOUNTS (placeholder until mount rules are wired) ---
     mount_cur, _ = parse_current_summons(player.get("mount_summon_lvl", "1_0_0"), mount_map)
@@ -273,8 +347,8 @@ def compute_player_summary(
         "player_name": name,
         "Skill ticket points without ascending": skill_scores["no_asc"],
         "Skill ticket points if ascend": skill_scores["if_asc"],
-        "Egg Points from mergers": egg_pts_mergers,
-        "Ascend pet tier": ascend_pet_tier,
+        "Egg Points from mergers": egg_scores["no_asc"],
+        "Ascend pet tier": egg_scores["tier"],
         "Mount summon points without ascending": clockwinders,
         "Mount summon points if ascending": clockwinders,
         "Mount mergers if ascending": mount_mergers,
