@@ -8,6 +8,11 @@ from pvp_utils import (
     skill_lvl_parse,
 )
 
+if not st.session_state.get("arrival"):
+  st.switch_page("streamlit_app.py")  # or your main page file path
+  st.stop()
+
+
 st.title("Clan Resources & Combat Stats")
 
 # First-run check: ensure the Turso table exists before querying
