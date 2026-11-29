@@ -13,6 +13,8 @@ import streamlit as st
 
 st.set_page_config(page_title="Compass Hub", layout="wide")
 
+st.session_state.arrival = True
+
 # ==========================================
 # 2. SHARED SESSION STATE (ROSTERS & BATTLES)
 # ==========================================
