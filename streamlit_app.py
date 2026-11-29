@@ -65,28 +65,30 @@ def apply_compass_background(
         [data-testid="stHeader"] {{
             background-color: rgba(0, 0, 0, 0);
         }}
-                [data-testid="stTextInput"] > div > div,
-        [data-testid="stNumberInput"] > div > div,
-        [data-testid="stSelectbox"] > div > div,
-        [data-testid="stForm"] {{
-            background-color: rgba(20, 24, 32, 0.82) !important;
-            border-radius: 8px;
-        }}
+        /* Keep text inputs and selectboxes dark with light text */
         [data-testid="stTextInput"] > div > div,
-        [data-testid="stNumberInput"] > div > div,
         [data-testid="stSelectbox"] > div > div,
         [data-testid="stForm"] {{
             background-color: rgba(20, 24, 32, 0.82) !important;
             border-radius: 8px;
         }}
-        [data-testid="stNumberInput"] input,
-        [data-testid="stNumberInput"] input:focus,
-        [data-testid="stNumberInput"] [data-baseweb="input"],
-        [data-testid="stNumberInput"] [data-baseweb="input"] * {{
+        [data-testid="stTextInput"] input {{
             color: #f5f7fa !important;
             -webkit-text-fill-color: #f5f7fa !important;
-            caret-color: #ff4b4b !important;
         }}
+        /* High-contrast light surface for number inputs so dark typed text is easy to read */
+        [data-testid="stNumberInput"] > div > div,
+        [data-testid="stNumberInput"] input,
+        [data-testid="stNumberInput"] input:focus {{
+            background-color: #eef2f6 !important;
+            color: #111827 !important;
+            -webkit-text-fill-color: #111827 !important;
+            caret-color: #111827 !important;
+            border-radius: 8px;
+        }}
+        [data-testid="stNumberInput"] button {{
+            color: #111827 !important;
+        }} 
         </style>
         """,
         unsafe_allow_html=True,
