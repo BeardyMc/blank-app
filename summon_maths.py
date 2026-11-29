@@ -268,7 +268,7 @@ def compute_egg_pillar(
     can_ascend = (
         cur_asc < 3
         and lvl38_next_row is not None
-        and projected_summons >= float(lvl36_next_row["Total required"])
+        and projected_summons >= float(lvl38_next_row["Total required"])
     )
 
     if can_ascend:
