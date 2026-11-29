@@ -72,10 +72,16 @@ def apply_compass_background(
             background-color: rgba(20, 24, 32, 0.82) !important;
             border-radius: 8px;
         }}
-        [data-testid="stTextInput"] input,
+        [data-testid="stTextInput"] > div > div,
+        [data-testid="stNumberInput"] > div > div,
+        [data-testid="stSelectbox"] > div > div,
+        [data-testid="stForm"] {{
+            background-color: rgba(20, 24, 32, 0.82) !important;
+            border-radius: 8px;
+        }}
         [data-testid="stNumberInput"] input,
-        [data-testid="stSelectbox"] input,
-        [data-testid="stTextArea"] textarea {{
+        [data-testid="stNumberInput"] [data-baseweb="input"] input,
+        [data-testid="stTextInput"] input {{
             color: #f5f7fa !important;
             -webkit-text-fill-color: #f5f7fa !important;
             caret-color: #ff4b4b !important;
