@@ -91,7 +91,7 @@ with st.form("clan_resources_form"):
     )
     
   s5, s6, s7 = st.columns(3, wrap=False)
-  existing_skill_lvl = existing.get("skill_level", "0_0_0")
+  existing_skill_lvl = existing.get("skill_level", "1_0_0")
   ex_L, ex_sl, ex_A = skill_lvl_parse(existing_skill_lvl)
   with s5:
     skill_level1 = st.number_input(
@@ -145,7 +145,7 @@ with st.form("clan_resources_form"):
         value=int(existing.get("pets_to_merge", 0)),
     )
   e4, e5, e6 = st.columns(3, wrap=False)
-  ex_egg_summon_l = existing.get("egg_summon_lvl", "0_0_0")
+  ex_egg_summon_l = existing.get("egg_summon_lvl", "1_0_0")
   ex_e1, ex_e2, ex_e3 = skill_lvl_parse(ex_egg_summon_l)
   with e4:
     egg_summon_lvl1 = st.number_input(
@@ -209,7 +209,7 @@ with st.form("clan_resources_form"):
     )
 
   m5, m6, m7 = st.columns(3,wrap=False)
-  ex_mount_lvl = existing.get("mount_summon_lvl", "0_0_0") 
+  ex_mount_lvl = existing.get("mount_summon_lvl", "1_0_0") 
   ex_e1, ex_e2, ex_e3 = skill_lvl_parse(ex_mount_lvl)
   with m5:
     mount_summon_lvl1 = st.number_input(
