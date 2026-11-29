@@ -8,8 +8,9 @@ from pvp_utils import (
     skill_lvl_parse,
 )
 
+# catch bad arrivals
 if not st.session_state.get("arrival"):
-  st.switch_page("streamlit_app.py")  # or your main page file path
+  st.switch_page("streamlit_app.py")
   st.stop()
 
 
