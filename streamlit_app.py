@@ -80,8 +80,9 @@ def apply_compass_background(
             border-radius: 8px;
         }}
         [data-testid="stNumberInput"] input,
-        [data-testid="stNumberInput"] [data-baseweb="input"] input,
-        [data-testid="stTextInput"] input {{
+        [data-testid="stNumberInput"] input:focus,
+        [data-testid="stNumberInput"] [data-baseweb="input"],
+        [data-testid="stNumberInput"] [data-baseweb="input"] * {{
             color: #f5f7fa !important;
             -webkit-text-fill-color: #f5f7fa !important;
             caret-color: #ff4b4b !important;
