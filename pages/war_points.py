@@ -1,6 +1,12 @@
 import streamlit as st
 from summon_maths import compute_player_summary, load_summon_tables
 
+# catch bad arrivals
+if not st.session_state.get("arrival"):
+  st.switch_page("streamlit_app.py")
+  st.stop()
+
+
 st.title("War Points Summary")
 
 # csv file hosted in github, so easily edited for game expansions
