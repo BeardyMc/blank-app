@@ -1,6 +1,7 @@
 import streamlit as st
 from pvp_utils import load_player_resources
 from summon_maths import (
+    compute_egg_pillar,
     compute_player_summary,
     compute_skill_pillar,
     load_summon_tables,
@@ -24,18 +25,20 @@ if players_df is None or players_df.empty:
 
 summary_df = compute_player_summary(players_df, summon_tables)
 skill_df, skill_map = summon_tables["skill"]
-_, skill_ascend_df = compute_skill_pillar(players_df, skill_df, skill_map)
+egg_df, egg_map = summon_tables["egg"]
 
-# Clan-wide top-level metrics
+_, skill_ascend_df = compute_skill_pillar(players_df, skill_df, skill_map)
+_, egg_ascend_df = compute_egg_pillar(players_df, egg_df, egg_map)
+
 total_skill_no_asc = summary_df["Skill ticket points without ascending"].sum()
 total_skill_if_asc = summary_df["Skill ticket points if ascend"].sum()
-total_egg_pts = summary_df["Egg Points from mergers"].sum()
+total_egg_no_asc = summary_df["Egg Points from mergers"].sum()
 total_mount_no_asc = summary_df["Mount summon points without ascending"].sum()
 
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Skill Pts (No Ascend)", f"{total_skill_no_asc:,.0f}")
 m2.metric("Skill Pts (If Ascend)", f"{total_skill_if_asc:,.0f}")
-m3.metric("Egg Merger Pts", f"{total_egg_pts:,.0f}")
+m3.metric("Egg Merger Pts", f"{total_egg_no_asc:,.0f}")
 m4.metric("Mount Pts (No Ascend)", f"{total_mount_no_asc:,.0f}")
 
 with st.expander("Skills", expanded=True):
@@ -46,7 +49,7 @@ with st.expander("Skills", expanded=True):
           "Skill ticket points without ascending",
           "Skill ticket points if ascend",
       ]],
-      use_container_width=True,
+      width="stretch",
       hide_index=True,
   )
 
@@ -54,14 +57,21 @@ with st.expander("Skills", expanded=True):
   if skill_ascend_df.empty:
     st.info("No players currently have enough summons to safely ascend skills.")
   else:
-    st.dataframe(skill_ascend_df, use_container_width=True, hide_index=True)
+    st.dataframe(skill_ascend_df, width="stretch", hide_index=True)
 
 with st.expander("Eggs & Pets", expanded=False):
+  st.subheader("Egg Merger Points")
   st.dataframe(
       summary_df[["player_name", "Egg Points from mergers", "Ascend pet tier"]],
-      use_container_width=True,
+      width="stretch",
       hide_index=True,
   )
+
+  st.subheader("Eligible Pet Ascensions (Sorted by Efficiency)")
+  if egg_ascend_df.empty:
+    st.info("No players currently have enough eggshells/summons to safely ascend pets.")
+  else:
+    st.dataframe(egg_ascend_df, width="stretch", hide_index=True)
 
 with st.expander("Mounts", expanded=False):
   st.dataframe(
@@ -71,6 +81,6 @@ with st.expander("Mounts", expanded=False):
           "Mount summon points if ascending",
           "Mount mergers if ascending",
       ]],
-      use_container_width=True,
+      width="stretch",
       hide_index=True,
   )
