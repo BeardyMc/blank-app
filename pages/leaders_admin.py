@@ -54,17 +54,16 @@ st.subheader("Export Full Turso Database (`player_resources`)")
 if history_df.empty:
   st.info("No rows found in `player_resources`.")
 else:
-  c1, c2, c3 = st.columns(3)
+  c1, c2 = st.columns(2, wrap=False)
   c1.metric("Total Rows", len(history_df))
   c2.metric("Unique Players", history_df["player_name"].nunique())
-  c3.metric("Latest Row ID", int(history_df["id"].max()))
 
   csv_bytes = history_df.to_csv(index=False).encode("utf-8")
   json_bytes = json.dumps(
       history_df.to_dict(orient="records"), indent=2
   ).encode("utf-8")
 
-  d1, d2 = st.columns(2)
+  d1, d2 = st.columns(2, wrap=False)
   with d1:
     st.download_button(
         label="Download Full DB (CSV)",
