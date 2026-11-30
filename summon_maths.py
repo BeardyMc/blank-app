@@ -58,7 +58,9 @@ def _prep_summon_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict]]
       pd.to_numeric(clean["Summon"], errors="coerce").fillna(0).astype(int)
   )
   clean["Total required"] = (
-      pd.to_numeric(clean["Total required"], errors="coerce").fillna(0).astype(int)
+      pd.to_numeric(clean["Total required"], errors="coerce")
+      .fillna(0)
+      .astype(int)
   )
   for col in RARITY_COLS:
     if col in clean.columns:
@@ -79,10 +81,15 @@ def load_summon_tables(
       "egg": base / "egg_summons.csv",
       "mount": base / "mount_summons.csv",
   }
-  return {pillar: _prep_summon_table(pd.read_csv(path)) for pillar, path in files.items()}
+  return {
+      pillar: _prep_summon_table(pd.read_csv(path))
+      for pillar, path in files.items()
+  }
 
 
-def parse_current_summons(lvl_str: str, by_level: dict[str, dict]) -> tuple[int, dict]:
+def parse_current_summons(
+    lvl_str: str, by_level: dict[str, dict]
+) -> tuple[int, dict]:
   """Converts '{level}_{summon}_{ascension}' into cumulative summons done so far."""
   parts = str(lvl_str or "").strip().split("_")
   if len(parts) != 3:
@@ -113,6 +120,30 @@ def find_reached_row(target_summons: int, sorted_df: pd.DataFrame) -> pd.Series:
   if reached.empty:
     return sorted_df.iloc[0]
   return reached.iloc[-1]
+
+
+def _resolve_capped_row(
+    target_summons: float,
+    asc_tier: int,
+    sorted_df: pd.DataFrame,
+    by_level: dict[str, dict],
+) -> pd.Series:
+  """Resolves the CSV row for `target_summons`, preferring `100_0_{asc_tier}` when at a tier cap."""
+  cap_key = f"100_0_{asc_tier}"
+  if cap_key in by_level and float(by_level[cap_key]["Total required"]) == float(
+      target_summons
+  ):
+    row_dict = dict(by_level[cap_key])
+    row_dict["Level"] = cap_key
+    return pd.Series(row_dict)
+
+  # Restrict search to rows belonging to `asc_tier` so boundary ties don't leak into `1_0_{asc_tier+1}`
+  tier_df = sorted_df[
+      sorted_df["Level"].str.endswith(f"_{asc_tier}")
+  ].reset_index(drop=True)
+  if not tier_df.empty:
+    return find_reached_row(int(target_summons), tier_df)
+  return find_reached_row(int(target_summons), sorted_df)
 
 
 def format_display_level(level_str: str) -> str:
@@ -151,34 +182,39 @@ def _simulate_pillar_ascensions(
     added_summons: float,
     safe_target_lvl: int,
     by_level: dict[str, dict],
-) -> tuple[bool, float, float, int]:
-  """Simulates summoning without ascending vs ascending safely into subsequent tiers.
+) -> tuple[bool, float, float, int, int]:
+  """Simulates summoning with safe ascension gating into subsequent tiers.
 
-    Ascending itself costs 0 summons (100_0_{a} and 1_0_{a+1} share Total required).
-    A player only ascends into `next_asc` if their remaining summons can reach
-    `{safe_target_lvl}_0_{next_asc}` without dropping below safe power.
+  Ascending itself costs 0 summons (100_0_{a} and 1_0_{a+1} share Total required).
+  A player only enters `next_asc` if remaining summons can reach
+  `{safe_target_lvl}_0_{next_asc}` without dropping below safe power.
+  If blocked from entering `next_asc`, they stop at `100_0_{active_asc}` and
+  excess summons beyond that cap are excluded.
 
-    Returns:
-      ascended: True if player safely reached safe_target_lvl in at least cur_asc + 1
-      effective_added_summons: summons counted in the simulation
-      final_cumulative_summons: cumulative summons reached at the stopping point
-      tiers_ascended: number of ascensions safely entered (0, 1, 2, or 3)
-    """
+  Returns:
+    ascended: True if player safely reached safe_target_lvl in at least cur_asc + 1
+    effective_added_summons: summons counted (capped if blocked from next ascension)
+    final_cumulative_summons: cumulative summons reached at the stopping point
+    tiers_ascended: number of ascensions safely entered (0, 1, 2, or 3)
+    final_asc_tier: ascension tier where simulation stopped
+  """
   added = max(0.0, float(added_summons))
   cur_total = float(cur_summons)
 
   if cur_asc >= 3:
-    return False, added, cur_total + added, 0
+    return False, added, cur_total + added, 0, 3
 
   cap_cur_row = by_level.get(f"100_0_{cur_asc}")
-  cap_cur_req = float(cap_cur_row["Total required"]) if cap_cur_row else cur_total
+  cap_cur_req = (
+      float(cap_cur_row["Total required"]) if cap_cur_row else cur_total
+  )
   to_cur_cap = max(0.0, cap_cur_req - cur_total)
 
-  # Summons spent within current ascension (up to 100_0_{cur_asc})
   spent_in_cur = min(added, to_cur_cap)
   rem = max(0.0, added - spent_in_cur)
   spent = spent_in_cur
   final_total = cur_total + spent_in_cur
+  active_asc = cur_asc
   tiers_ascended = 0
 
   for next_asc in range(cur_asc + 1, 4):
@@ -191,11 +227,20 @@ def _simulate_pillar_ascensions(
     safe_req = float(safe_row["Total required"])
     needed_for_safe = max(0.0, safe_req - start_req)
 
-    # Ascending costs 0 summons, but we only ascend into next_asc if we can reach safe_target_lvl
+    # Cannot safely reach safe_target_lvl in next_asc -> stop at current tier cap (100_0_{active_asc})
     if rem < needed_for_safe:
+      cap_active_row = by_level.get(f"100_0_{active_asc}")
+      if cap_active_row:
+        cap_active_req = float(cap_active_row["Total required"])
+        final_total = cap_active_req
+        spent = max(0.0, cap_active_req - cur_total)
+      rem = 0.0
       break
 
+    # Safe to enter next_asc
+    active_asc = next_asc
     tiers_ascended += 1
+
     if next_asc < 3:
       cap_next_row = by_level.get(f"100_0_{next_asc}")
       cap_next_req = (
@@ -207,15 +252,17 @@ def _simulate_pillar_ascensions(
       rem -= tier_spend
       final_total = start_req + tier_spend
     else:
-      # In A3 (and already verified rem >= needed_for_safe), spend all remaining summons
+      # Safely in A3 past safe_target_lvl -> spend all remaining summons
       spent += rem
       final_total = start_req + rem
       rem = 0.0
 
-  return (tiers_ascended > 0), spent, final_total, tiers_ascended
+  return (tiers_ascended > 0), spent, final_total, tiers_ascended, active_asc
 
 
-def _summon_mounts_in_batches(clockwinders: float, cost_reduction_pct: float) -> int:
+def _summon_mounts_in_batches(
+    clockwinders: float, cost_reduction_pct: float
+) -> int:
   """Spends clockwinders in 50-mount batches, then 15-mount batches, then singles."""
   rem_w = max(0, int(math.floor(clockwinders)))
   red_factor = max(0.0, 1.0 - cost_reduction_pct / 100.0)
@@ -268,31 +315,40 @@ def compute_skill_pillar(
       summons_avail = 0
       efficiency_pct = 0.0
 
+    # Already starting in A3: no ascension gate, all summons are valid
     if cur_asc >= 3:
       pts = SKILL_POINTS_PER_SUMMON * summons_avail
       per_player_skill[name] = {"no_asc": pts, "if_asc": pts}
       continue
 
     cap_cur_row = skill_map.get(f"100_0_{cur_asc}")
-    cap_cur_total = int(cap_cur_row["Total required"]) if cap_cur_row else skill_cur
+    cap_cur_total = (
+        int(cap_cur_row["Total required"]) if cap_cur_row else skill_cur
+    )
     summons_to_cap = max(0, cap_cur_total - skill_cur)
 
     used_no_asc = min(summons_avail, summons_to_cap)
     pts_no_asc = SKILL_POINTS_PER_SUMMON * used_no_asc
 
-    can_ascend, total_used_if_asc, final_summon_total, _ = (
-        _simulate_pillar_ascensions(
-            cur_summons=skill_cur,
-            cur_asc=cur_asc,
-            added_summons=float(summons_avail),
-            safe_target_lvl=SKILL_SAFE_TARGET_LVL,
-            by_level=skill_map,
-        )
+    (
+        can_ascend,
+        total_used_if_asc,
+        final_summon_total,
+        _,
+        final_asc_tier,
+    ) = _simulate_pillar_ascensions(
+        cur_summons=skill_cur,
+        cur_asc=cur_asc,
+        added_summons=float(summons_avail),
+        safe_target_lvl=SKILL_SAFE_TARGET_LVL,
+        by_level=skill_map,
     )
 
     if can_ascend:
       pts_if_asc = SKILL_POINTS_PER_SUMMON * total_used_if_asc
-      reached_row = find_reached_row(int(final_summon_total), skill_df)
+      reached_row = _resolve_capped_row(
+          final_summon_total, final_asc_tier, skill_df, skill_map
+      )
       max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
 
       candidates.append({
@@ -339,7 +395,9 @@ def compute_egg_pillar(
     eggshells = float(player.get("Eggshells") or 0.0)
     extra_chance = max(
         0.0,
-        min(MAX_EGG_EXTRA_CHANCE, float(player.get("egg_summon_chance") or 0.0)),
+        min(
+            MAX_EGG_EXTRA_CHANCE, float(player.get("egg_summon_chance") or 0.0)
+        ),
     )
 
     pts_no_asc = EGG_POINTS_PER_MERGE * mergers_avail
@@ -350,6 +408,7 @@ def compute_egg_pillar(
     base_eggs_from_shells = float(int(max(0.0, eggshells) // EGG_SUMMON_COST))
     expected_new_eggs = base_eggs_from_shells * (1.0 + extra_chance / 100.0)
 
+    # Already starting in A3: no ascension gate
     if cur_asc >= 3:
       pts_a3 = EGG_POINTS_PER_MERGE * (mergers_avail + expected_new_eggs)
       per_player_egg[name] = {
@@ -359,14 +418,18 @@ def compute_egg_pillar(
       }
       continue
 
-    can_ascend, effective_eggs, final_summon_total, tiers_ascended = (
-        _simulate_pillar_ascensions(
-            cur_summons=egg_cur,
-            cur_asc=cur_asc,
-            added_summons=expected_new_eggs,
-            safe_target_lvl=EGG_SAFE_TARGET_LVL,
-            by_level=egg_map,
-        )
+    (
+        can_ascend,
+        effective_eggs,
+        final_summon_total,
+        tiers_ascended,
+        final_asc_tier,
+    ) = _simulate_pillar_ascensions(
+        cur_summons=egg_cur,
+        cur_asc=cur_asc,
+        added_summons=expected_new_eggs,
+        safe_target_lvl=EGG_SAFE_TARGET_LVL,
+        by_level=egg_map,
     )
 
     if can_ascend:
@@ -378,7 +441,9 @@ def compute_egg_pillar(
       )
       pts_if_asc = EGG_POINTS_PER_MERGE * total_mergers_if_asc
 
-      reached_row = find_reached_row(int(final_summon_total), egg_df)
+      reached_row = _resolve_capped_row(
+          final_summon_total, final_asc_tier, egg_df, egg_map
+      )
       tier_label = format_display_level(str(reached_row["Level"]))
       max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
 
@@ -457,39 +522,64 @@ def compute_mount_pillar(
     )
     efficiency_pct = (cur_eff_rate / max_eff_rate) * 100.0
 
-    # Without ascending: split into summon points and merge points
-    summon_pts_no_asc = MOUNT_POINTS_PER_UNIT * n_summoned
-    total_mergeable = n_summoned + mount_mergers
-    merge_pts_no_asc = (
-        MOUNT_POINTS_PER_UNIT * max(0.0, total_mergeable - 1.0)
-        if total_mergeable > 0
-        else 0.0
-    )
-    base_no_asc_total = summon_pts_no_asc + merge_pts_no_asc
-
+    # Already starting in A3: no ascension gate, all summons are valid
     if cur_asc >= 3:
+      summon_pts_a3 = MOUNT_POINTS_PER_UNIT * n_summoned
+      total_mergeable_a3 = n_summoned + mount_mergers
+      merge_pts_a3 = (
+          MOUNT_POINTS_PER_UNIT * max(0.0, total_mergeable_a3 - 1.0)
+          if total_mergeable_a3 > 0
+          else 0.0
+      )
+      total_a3 = summon_pts_a3 + merge_pts_a3
       per_player_mount[name] = {
-          "summon_no_asc": summon_pts_no_asc,
-          "merge_no_asc": merge_pts_no_asc,
-          "ascend_pts": base_no_asc_total,
+          "summon_no_asc": summon_pts_a3,
+          "merge_no_asc": merge_pts_a3,
+          "ascend_pts": total_a3,
           "mergers_if_asc": mount_mergers,
       }
       continue
 
-    can_ascend, effective_summoned, final_summon_total, tiers_ascended = (
-        _simulate_pillar_ascensions(
-            cur_summons=mount_cur,
-            cur_asc=cur_asc,
-            added_summons=n_summoned,
-            safe_target_lvl=MOUNT_SAFE_TARGET_LVL,
-            by_level=mount_map,
-        )
+    # Without ascending: capped at 100_0_{cur_asc}
+    cap_cur_row = mount_map.get(f"100_0_{cur_asc}")
+    cap_cur_req = (
+        float(cap_cur_row["Total required"])
+        if cap_cur_row
+        else float(mount_cur)
+    )
+    summons_no_asc_capped = min(
+        n_summoned, max(0.0, cap_cur_req - float(mount_cur))
+    )
+
+    summon_pts_no_asc = MOUNT_POINTS_PER_UNIT * summons_no_asc_capped
+    total_mergeable_no_asc = summons_no_asc_capped + mount_mergers
+    merge_pts_no_asc = (
+        MOUNT_POINTS_PER_UNIT * max(0.0, total_mergeable_no_asc - 1.0)
+        if total_mergeable_no_asc > 0
+        else 0.0
+    )
+    base_no_asc_total = summon_pts_no_asc + merge_pts_no_asc
+
+    (
+        can_ascend,
+        effective_summoned,
+        final_summon_total,
+        tiers_ascended,
+        final_asc_tier,
+    ) = _simulate_pillar_ascensions(
+        cur_summons=mount_cur,
+        cur_asc=cur_asc,
+        added_summons=n_summoned,
+        safe_target_lvl=MOUNT_SAFE_TARGET_LVL,
+        by_level=mount_map,
     )
 
     if can_ascend:
       skipped_tiers = max(0, tiers_ascended - 1)
       lvl48_next_req = float(
-          mount_map[f"{MOUNT_SAFE_TARGET_LVL}_0_{cur_asc + 1}"]["Total required"]
+          mount_map[f"{MOUNT_SAFE_TARGET_LVL}_0_{cur_asc + 1}"][
+              "Total required"
+          ]
       )
       summons_up_to_48 = max(0.0, lvl48_next_req - float(mount_cur))
       post_48_summons = max(0.0, final_summon_total - lvl48_next_req)
@@ -506,7 +596,9 @@ def compute_mount_pillar(
         )
         mergers_if_asc = mount_mergers
 
-      reached_row = find_reached_row(int(final_summon_total), mount_df)
+      reached_row = _resolve_capped_row(
+          final_summon_total, final_asc_tier, mount_df, mount_map
+      )
       max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
 
       candidates.append({
