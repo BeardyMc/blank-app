@@ -276,7 +276,45 @@ with st.form("clan_resources_form"):
         st.error("Failed to update database. Please try again.") 
 
 st.divider()
-st.subheader("Saved Clan Resources")
 
-st.session_state.players_resources_df=load_player_resources()
-st.dataframe(st.session_state.players_resources_df, width="stretch", hide_index=True)
+st.session_state.players_resources_df = load_player_resources()
+saved_players_df = st.session_state.players_resources_df
+
+# Compare active roster names against saved resource entries (case-insensitive)
+saved_names_lower = (
+    set(
+        saved_players_df["player_name"]
+        .dropna()
+        .astype(str)
+        .str.strip()
+        .str.lower()
+    )
+    if not saved_players_df.empty
+    else set()
+)
+
+saved_count = sum(
+    1 for name in roster_names if name.strip().lower() in saved_names_lower
+)
+outstanding_names = [
+    name for name in roster_names if name.strip().lower() not in saved_names_lower
+]
+outstanding_count = len(outstanding_names)
+
+m1, m2 = st.columns(2, wrap=False)
+m1.metric("Players Data Saved", f"{saved_count} / {len(roster_names)}")
+m2.metric("Players Outstanding", outstanding_count)
+
+with st.expander(f"Players Outstanding ({outstanding_count})", expanded=False):
+  if outstanding_names:
+    st.dataframe(
+        {"Player Name": outstanding_names},
+        use_container_width=True,
+        hide_index=True,
+    )
+  else:
+    st.success("All roster players have saved their resources!")
+
+with st.expander("Saved Clan Resources", expanded=False):
+  st.dataframe(saved_players_df, use_container_width=True, hide_index=True)
+
