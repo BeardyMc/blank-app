@@ -1,4 +1,5 @@
 import streamlit as st
+from datetime import datetime, timedelta, timezone
 from pvp_utils import (
     ensure_player_resources_table,
     format_compact_input,
@@ -275,33 +276,70 @@ with st.form("clan_resources_form"):
       else:
         st.error("Failed to update database. Please try again.") 
 
+
+
+
+
+
 st.divider()
 
 st.session_state.players_resources_df = load_player_resources()
 saved_players_df = st.session_state.players_resources_df
 
-# Compare active roster names against saved resource entries (case-insensitive)
-saved_names_lower = (
-    set(
-        saved_players_df["player_name"]
-        .dropna()
-        .astype(str)
-        .str.strip()
-        .str.lower()
-    )
-    if not saved_players_df.empty
-    else set()
-)
+
+def _current_war_week_start_utc(now_utc: datetime | None = None) -> datetime:
+  """Returns Monday 00:00:00 UTC for the current weekly war cycle."""
+  ref = now_utc or datetime.now(timezone.utc)
+  monday_midnight = ref.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(
+      days=ref.weekday()
+  )
+  return monday_midnight
+
+
+def _is_updated_this_week(updated_at_val, week_start_utc: datetime) -> bool:
+  """Parses 'YYYY-MM-DD HH:MM UTC' (or ISO/timestamp strings) and checks if >= week_start_utc."""
+  if not updated_at_val:
+    return False
+  raw = str(updated_at_val).strip()
+  for fmt in ("%Y-%m-%d %H:%M UTC", "%Y-%m-%d %H:%M:%S UTC", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+    try:
+      dt = datetime.strptime(raw, fmt).replace(tzinfo=timezone.utc)
+      return dt >= week_start_utc
+    except ValueError:
+      continue
+  try:
+    dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+      dt = dt.replace(tzinfo=timezone.utc)
+    else:
+      dt = dt.astimezone(timezone.utc)
+    return dt >= week_start_utc
+  except ValueError:
+    return False
+
+
+week_start_utc = _current_war_week_start_utc()
+
+current_week_names_lower: set[str] = set()
+if not saved_players_df.empty and "player_name" in saved_players_df.columns:
+  for _, row in saved_players_df.iterrows():
+    p_name = str(row.get("player_name") or "").strip()
+    if not p_name:
+      continue
+    if _is_updated_this_week(row.get("updated_at"), week_start_utc):
+      current_week_names_lower.add(p_name.lower())
 
 saved_count = sum(
-    1 for name in roster_names if name.strip().lower() in saved_names_lower
+    1 for name in roster_names if name.strip().lower() in current_week_names_lower
 )
 outstanding_names = [
-    name for name in roster_names if name.strip().lower() not in saved_names_lower
+    name
+    for name in roster_names
+    if name.strip().lower() not in current_week_names_lower
 ]
 outstanding_count = len(outstanding_names)
 
-m1, m2 = st.columns(2, wrap=False)
+m1, m2 = st.columns(2)
 m1.metric("Players Data Saved", f"{saved_count} / {len(roster_names)}")
 m2.metric("Players Outstanding", outstanding_count)
 
@@ -313,8 +351,7 @@ with st.expander(f"Players Outstanding ({outstanding_count})", expanded=False):
         hide_index=True,
     )
   else:
-    st.success("All roster players have saved their resources!")
+    st.success("All roster players have updated their resources this week!")
 
 with st.expander("Saved Clan Resources", expanded=False):
   st.dataframe(saved_players_df, use_container_width=True, hide_index=True)
-
