@@ -152,37 +152,36 @@ def _simulate_pillar_ascensions(
     safe_target_lvl: int,
     by_level: dict[str, dict],
 ) -> tuple[bool, float, float, int]:
-  """Steps through ascensions cur_asc -> 3, capping at 100_0_a unless safe_target_lvl in a+1 is reached.
+  """Simulates summoning without ascending vs ascending safely into subsequent tiers.
+
+    Ascending itself costs 0 summons (100_0_{a} and 1_0_{a+1} share Total required).
+    A player only ascends into `next_asc` if their remaining summons can reach
+    `{safe_target_lvl}_0_{next_asc}` without dropping below safe power.
 
     Returns:
       ascended: True if player safely reached safe_target_lvl in at least cur_asc + 1
-      effective_added_summons: summons actually spent (capped at 100_0_{last_safe_asc})
-      final_cumulative_summons: cur_summons + effective_added_summons
-      tiers_ascended: number of ascensions crossed (0, 1, 2, or 3)
+      effective_added_summons: summons counted in the simulation
+      final_cumulative_summons: cumulative summons reached at the stopping point
+      tiers_ascended: number of ascensions safely entered (0, 1, 2, or 3)
     """
+  added = max(0.0, float(added_summons))
+  cur_total = float(cur_summons)
+
   if cur_asc >= 3:
-    return (
-        False,
-        float(added_summons),
-        float(cur_summons) + float(added_summons),
-        0,
-    )
+    return False, added, cur_total + added, 0
 
   cap_cur_row = by_level.get(f"100_0_{cur_asc}")
-  cap_cur_req = (
-      float(cap_cur_row["Total required"]) if cap_cur_row else float(cur_summons)
-  )
-  to_cur_cap = max(0.0, cap_cur_req - float(cur_summons))
+  cap_cur_req = float(cap_cur_row["Total required"]) if cap_cur_row else cur_total
+  to_cur_cap = max(0.0, cap_cur_req - cur_total)
 
-  spent = min(float(added_summons), to_cur_cap)
-  rem = max(0.0, float(added_summons) - spent)
-  final_total = float(cur_summons) + spent
+  # Summons spent within current ascension (up to 100_0_{cur_asc})
+  spent_in_cur = min(added, to_cur_cap)
+  rem = max(0.0, added - spent_in_cur)
+  spent = spent_in_cur
+  final_total = cur_total + spent_in_cur
   tiers_ascended = 0
 
   for next_asc in range(cur_asc + 1, 4):
-    if rem <= 0.0:
-      break
-
     start_row = by_level.get(f"1_0_{next_asc}")
     safe_row = by_level.get(f"{safe_target_lvl}_0_{next_asc}")
     if not start_row or not safe_row:
@@ -192,7 +191,7 @@ def _simulate_pillar_ascensions(
     safe_req = float(safe_row["Total required"])
     needed_for_safe = max(0.0, safe_req - start_req)
 
-    # Gate: NEVER enter next_asc (including A3) unless remaining summons reach safe_target_lvl
+    # Ascending costs 0 summons, but we only ascend into next_asc if we can reach safe_target_lvl
     if rem < needed_for_safe:
       break
 
@@ -269,7 +268,6 @@ def compute_skill_pillar(
       summons_avail = 0
       efficiency_pct = 0.0
 
-    # Already starting in A3: no ascension gate, all summons are valid
     if cur_asc >= 3:
       pts = SKILL_POINTS_PER_SUMMON * summons_avail
       per_player_skill[name] = {"no_asc": pts, "if_asc": pts}
@@ -352,7 +350,6 @@ def compute_egg_pillar(
     base_eggs_from_shells = float(int(max(0.0, eggshells) // EGG_SUMMON_COST))
     expected_new_eggs = base_eggs_from_shells * (1.0 + extra_chance / 100.0)
 
-    # Already starting in A3: no ascension gate
     if cur_asc >= 3:
       pts_a3 = EGG_POINTS_PER_MERGE * (mergers_avail + expected_new_eggs)
       per_player_egg[name] = {
@@ -470,7 +467,6 @@ def compute_mount_pillar(
     )
     base_no_asc_total = summon_pts_no_asc + merge_pts_no_asc
 
-    # Already starting in A3: no ascension gate, all summons are valid
     if cur_asc >= 3:
       per_player_mount[name] = {
           "summon_no_asc": summon_pts_no_asc,
