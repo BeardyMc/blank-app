@@ -36,13 +36,21 @@ _, mount_ascend_df = compute_mount_pillar(players_df, mount_df, mount_map)
 total_skill_no_asc = summary_df["Skill ticket points without ascending"].sum()
 total_skill_if_asc = summary_df["Skill ticket points if ascend"].sum()
 total_egg_no_asc = summary_df["Egg Points from mergers"].sum()
-total_mount_no_asc = summary_df["Mount summon points without ascending"].sum()
+total_egg_ascend_players = len(egg_ascend_df)
+total_mount_summon_no_asc = summary_df["Mount summon points without ascending"].sum()
+total_mount_merge_no_asc = summary_df["Mount merge points without ascending"].sum()
+total_mount_ascend_pts = summary_df["Ascending mounts points"].sum()
 
-m1, m2, m3, m4 = st.columns(4)
+m1, m2, m3 = st.columns(3)
 m1.metric("Skill Pts (No Ascend)", f"{total_skill_no_asc:,.0f}")
 m2.metric("Skill Pts (If Ascend)", f"{total_skill_if_asc:,.0f}")
 m3.metric("Egg Merger Pts", f"{total_egg_no_asc:,.0f}")
-m4.metric("Mount Pts (No Ascend)", f"{total_mount_no_asc:,.0f}")
+
+m4, m5, m6, m7 = st.columns(4)
+m4.metric("Players Available to Ascend (Pets)", f"{total_egg_ascend_players}")
+m5.metric("Mount Summon Pts (No Ascend)", f"{total_mount_summon_no_asc:,.0f}")
+m6.metric("Mount Merge Pts (No Ascend)", f"{total_mount_merge_no_asc:,.0f}")
+m7.metric("Ascending Mounts Points", f"{total_mount_ascend_pts:,.0f}")
 
 with st.expander("Skills", expanded=True):
   st.subheader("Skill Points Summary")
@@ -63,6 +71,7 @@ with st.expander("Skills", expanded=True):
     st.dataframe(skill_ascend_df, use_container_width=True, hide_index=True)
 
 with st.expander("Eggs & Pets", expanded=False):
+  st.metric("No of players available to ascend", f"{total_egg_ascend_players}")
   st.subheader("Egg Merger Points")
   st.dataframe(
       summary_df[["player_name", "Egg Points from mergers", "Ascend pet tier"]],
@@ -82,7 +91,8 @@ with st.expander("Mounts", expanded=False):
       summary_df[[
           "player_name",
           "Mount summon points without ascending",
-          "Mount summon points if ascending",
+          "Mount merge points without ascending",
+          "Ascending mounts points",
           "Mount mergers if ascending",
       ]],
       use_container_width=True,
