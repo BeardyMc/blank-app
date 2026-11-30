@@ -1266,3 +1266,49 @@ def get_latest_turso_power_map() -> dict[str, float]:
       if name is not None and power is not None
   }
 
+
+## ADMIN PAGE FUNCTIONS ##
+ALL_RESOURCE_COLUMNS = ["id"] + RESOURCE_COLUMNS
+
+
+@st.cache_data(ttl=15)
+def load_all_player_resources_history() -> pd.DataFrame:
+  """Returns every row from `player_resources` ordered newest-first by `id`."""
+  cols_sql = ", ".join(ALL_RESOURCE_COLUMNS)
+  query = f"""
+        SELECT {cols_sql}
+        FROM player_resources
+        ORDER BY id DESC
+    """
+
+  def _op(conn):
+    return conn.execute(query).fetchall()
+
+  rows = run_with_reconnect(_op)
+  if not rows:
+    return pd.DataFrame(columns=ALL_RESOURCE_COLUMNS)
+  return pd.DataFrame(rows, columns=ALL_RESOURCE_COLUMNS)
+
+
+def delete_player_resource_rows(row_ids: list[int]) -> tuple[bool, str]:
+  """Deletes one or more rows from `player_resources` by primary key `id`."""
+  clean_ids = [int(i) for i in (row_ids or []) if i is not None]
+  if not clean_ids:
+    return False, "No row IDs selected for deletion."
+
+  placeholders = ", ".join(["?"] * len(clean_ids))
+  delete_sql = f"DELETE FROM player_resources WHERE id IN ({placeholders})"
+
+  def _op(conn):
+    conn.execute(delete_sql, tuple(clean_ids))
+    conn.commit()
+    return True
+
+  try:
+    run_with_reconnect(_op)
+    st.cache_data.clear()
+    return True, f"Deleted {len(clean_ids)} row(s) from `player_resources`."
+  except Exception as exc:
+    print(f"Turso delete error: {exc}", flush=True)
+    return False, f"Failed to delete rows: {exc}"
+
