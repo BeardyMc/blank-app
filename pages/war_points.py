@@ -50,7 +50,7 @@ m2.metric("Players Able to Ascend Pets", f"{total_egg_ascend_players}")
 m1.metric("Mount Summon Pts (No Ascend)", f"{total_mount_summon_no_asc:,.0f}")
 m1.metric("Mount Merge Pts (No Ascend)", f"{total_mount_merge_no_asc:,.0f}")
 m2.metric("Ascending Mounts Points", f"{total_mount_ascend_pts:,.0f}")
-m2.metric("Players Able to Ascend Mounts",f"{total_mount_ascend_players}"} 
+m2.metric("Players Able to Ascend Mounts",f"{total_mount_ascend_players}") 
 
 with st.expander("Skills", expanded=False):
   st.subheader("Skill Points Summary")
