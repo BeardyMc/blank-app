@@ -40,15 +40,17 @@ total_egg_ascend_players = len(egg_ascend_df)
 total_mount_summon_no_asc = summary_df["Mount summon points without ascending"].sum()
 total_mount_merge_no_asc = summary_df["Mount merge points without ascending"].sum()
 total_mount_ascend_pts = summary_df["Ascending mounts points"].sum()
+total_mount_ascend_players = len(mount_ascend_df)
 
 m1, m2 = st.columns(2, wrap=False)
 m1.metric("Skill Pts (No Ascend)", f"{total_skill_no_asc:,.0f}")
 m2.metric("Skill Pts (If Ascend)", f"{total_skill_if_asc:,.0f}")
 m1.metric("Egg Merger Pts", f"{total_egg_no_asc:,.0f}")
-m2.metric("Players Available to Ascend (Pets)", f"{total_egg_ascend_players}")
+m2.metric("Players Able to Ascend Pets", f"{total_egg_ascend_players}")
 m1.metric("Mount Summon Pts (No Ascend)", f"{total_mount_summon_no_asc:,.0f}")
 m1.metric("Mount Merge Pts (No Ascend)", f"{total_mount_merge_no_asc:,.0f}")
 m2.metric("Ascending Mounts Points", f"{total_mount_ascend_pts:,.0f}")
+m2.metric("Players Able to Ascend Mounts",f"{total_mount_ascend_players}"} 
 
 with st.expander("Skills", expanded=False):
   st.subheader("Skill Points Summary")
