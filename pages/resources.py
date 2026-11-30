@@ -339,7 +339,7 @@ outstanding_names = [
 ]
 outstanding_count = len(outstanding_names)
 
-m1, m2 = st.columns(2)
+m1, m2 = st.columns(2, wrap=False)
 m1.metric("Players Data Saved", f"{saved_count} / {len(roster_names)}")
 m2.metric("Players Outstanding", outstanding_count)
 
