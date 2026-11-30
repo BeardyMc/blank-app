@@ -120,6 +120,11 @@ pages = [
         title="Roster Editor",
         icon="✏️",
     ),
+    st.Page(
+        "pages/leaders_admin.py",
+        title="Leaders Admin",
+        icon="🔏",
+    ),
 ]
 
 pg = st.navigation(pages)
