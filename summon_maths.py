@@ -25,7 +25,8 @@ SUMMARY_COLS = [
     "Egg Points from mergers",
     "Ascend pet tier",
     "Mount summon points without ascending",
-    "Mount summon points if ascending",
+    "Mount merge points without ascending",
+    "Ascending mounts points",
     "Mount mergers if ascending",
 ]
 
@@ -369,7 +370,7 @@ def compute_mount_pillar(
     mount_df: pd.DataFrame,
     mount_map: dict[str, dict],
 ) -> tuple[dict[str, dict], pd.DataFrame]:
-  """Computes per-player mount summon/merger points and ascension candidates."""
+  """Computes per-player mount summon/merge/ascend points and ascension candidates."""
   per_player_mount: dict[str, dict] = {}
   candidates: list[dict] = []
 
@@ -408,13 +409,15 @@ def compute_mount_pillar(
     )
     efficiency_pct = (cur_eff_rate / max_eff_rate) * 100.0
 
-    # Without ascending: summon points + merge points across summoned & available mergers
-    total_units_no_asc = 2.0 * n_summoned + mount_mergers
-    pts_no_asc = (
-        MOUNT_POINTS_PER_UNIT * max(0.0, total_units_no_asc - 1.0)
-        if total_units_no_asc > 0
+    # Without ascending: split into summon points and merge points
+    summon_pts_no_asc = MOUNT_POINTS_PER_UNIT * n_summoned
+    total_mergeable = n_summoned + mount_mergers
+    merge_pts_no_asc = (
+        MOUNT_POINTS_PER_UNIT * max(0.0, total_mergeable - 1.0)
+        if total_mergeable > 0
         else 0.0
     )
+    base_no_asc_total = summon_pts_no_asc + merge_pts_no_asc
 
     projected_summons = mount_cur + n_summoned
     next_asc = cur_asc + 1
@@ -441,14 +444,14 @@ def compute_mount_pillar(
       post_48_summons = max(0.0, projected_summons - lvl48_req)
 
       if skipped_tier:
-        pts_if_asc = pts_no_asc + MOUNT_POINTS_PER_UNIT * (
+        ascend_pts = base_no_asc_total + MOUNT_POINTS_PER_UNIT * (
             MOUNT_SKIP_TIER_MOUNTS
             + MOUNT_SKIP_TIER_MERGES
             + post_48_summons
         )
         mergers_if_asc = mount_mergers + MOUNT_SKIP_TIER_MERGES
       else:
-        pts_if_asc = pts_no_asc + MOUNT_POINTS_PER_UNIT * (
+        ascend_pts = base_no_asc_total + MOUNT_POINTS_PER_UNIT * (
             summons_up_to_48 + post_48_summons
         )
         mergers_if_asc = mount_mergers
@@ -458,7 +461,7 @@ def compute_mount_pillar(
 
       candidates.append({
           "Player": name,
-          "Mount Points (Ascend)": round(pts_if_asc, 1),
+          "Ascending mounts points": round(ascend_pts, 1),
           "Expected Mounts Summoned": round(n_summoned, 2),
           "Skipped Ascension": "Yes" if skipped_tier else "No",
           "Final Level": format_display_level(str(reached_row["Level"])),
@@ -469,19 +472,20 @@ def compute_mount_pillar(
           "Extra Chance %": int(extra_chance),
       })
     else:
-      pts_if_asc = 0.0
+      ascend_pts = 0.0
       mergers_if_asc = mount_mergers
 
     per_player_mount[name] = {
-        "no_asc": pts_no_asc,
-        "if_asc": pts_if_asc,
+        "summon_no_asc": summon_pts_no_asc,
+        "merge_no_asc": merge_pts_no_asc,
+        "ascend_pts": ascend_pts,
         "mergers_if_asc": mergers_if_asc,
     }
 
   candidates_df = pd.DataFrame(candidates)
   if not candidates_df.empty:
     candidates_df = candidates_df.sort_values(
-        by=["Efficiency %", "Mount Points (Ascend)"],
+        by=["Efficiency %", "Ascending mounts points"],
         ascending=[False, False],
     ).reset_index(drop=True)
 
@@ -509,7 +513,13 @@ def compute_player_summary(
         name, {"no_asc": 0.0, "if_asc": 0.0, "tier": "—"}
     )
     mount_scores = per_player_mount.get(
-        name, {"no_asc": 0.0, "if_asc": 0.0, "mergers_if_asc": 0.0}
+        name,
+        {
+            "summon_no_asc": 0.0,
+            "merge_no_asc": 0.0,
+            "ascend_pts": 0.0,
+            "mergers_if_asc": 0.0,
+        },
     )
 
     results.append({
@@ -518,8 +528,9 @@ def compute_player_summary(
         "Skill ticket points if ascend": skill_scores["if_asc"],
         "Egg Points from mergers": egg_scores["no_asc"],
         "Ascend pet tier": egg_scores["tier"],
-        "Mount summon points without ascending": mount_scores["no_asc"],
-        "Mount summon points if ascending": mount_scores["if_asc"],
+        "Mount summon points without ascending": mount_scores["summon_no_asc"],
+        "Mount merge points without ascending": mount_scores["merge_no_asc"],
+        "Ascending mounts points": mount_scores["ascend_pts"],
         "Mount mergers if ascending": mount_scores["mergers_if_asc"],
     })
 
