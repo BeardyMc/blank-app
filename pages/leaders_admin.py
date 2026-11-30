@@ -87,11 +87,15 @@ else:
 st.divider()
 
 # --- 2. Per-Player Change History ---
-st.subheader("Player Update History & Diffs")
+st.subheader("Player Update History")
 
 if "players_df" in st.session_state and not st.session_state.players_df.empty:
   roster_names = sorted(
-      st.session_state.players_df["Player Name"].dropna().astype(str).unique().tolist(),
+      st.session_state.players_df["Player Name"]
+      .dropna()
+      .astype(str)
+      .unique()
+      .tolist(),
       key=str.lower,
   )
 else:
@@ -122,34 +126,57 @@ if selected_player:
   if player_rows.empty:
     st.info(f"No resource entries recorded yet for **{selected_player}**.")
   else:
-    compare_cols = [
-        c for c in ALL_RESOURCE_COLUMNS if c not in ("id", "player_name", "updated_at")
-    ]
-    change_records = []
+    display_cols = [c for c in ALL_RESOURCE_COLUMNS if c != "player_name"]
+    compare_cols = [c for c in display_cols if c not in ("id", "updated_at")]
 
-    for idx, row in player_rows.iterrows():
-      if idx == 0:
-        changes_text = "Initial submission"
-      else:
-        prev = player_rows.iloc[idx - 1]
-        diffs = []
-        for col in compare_cols:
-          old_val = prev[col]
-          new_val = row[col]
-          if str(old_val) != str(new_val):
-            diffs.append(f"{col}: {old_val} -> {new_val}")
-        changes_text = " | ".join(diffs) if diffs else "No value changes"
+    # Build a boolean mask aligned with `player_rows` (chronological order by id)
+    changed_mask = pd.DataFrame(
+        False, index=player_rows.index, columns=display_cols
+    )
+    for idx in range(1, len(player_rows)):
+      prev_row = player_rows.iloc[idx - 1]
+      cur_row = player_rows.iloc[idx]
+      for col in compare_cols:
+        old_val = prev_row[col]
+        new_val = cur_row[col]
+        if pd.isna(old_val) and pd.isna(new_val):
+          is_diff = False
+        else:
+          is_diff = str(old_val) != str(new_val)
+        changed_mask.loc[idx, col] = is_diff
 
-      change_records.append({
-          "id": int(row["id"]),
-          "updated_at": row["updated_at"],
-          "Changes vs Previous": changes_text,
-          **{col: row[col] for col in compare_cols},
-      })
+    # Sort newest-first for display while keeping the exact matching mask order
+    ordered_df = (
+        player_rows[display_cols]
+        .sort_values("id", ascending=False)
+        .reset_index(drop=True)
+    )
+    ordered_mask = (
+        changed_mask.loc[
+            player_rows.sort_values("id", ascending=False).index
+        ].reset_index(drop=True)
+    )
 
-    # Show newest first for easy review
-    diffs_df = pd.DataFrame(change_records).sort_values("id", ascending=False).reset_index(drop=True)
-    st.dataframe(diffs_df, use_container_width=True, hide_index=True)
+    def _highlight_changed_cells(data: pd.DataFrame) -> pd.DataFrame:
+      styles = pd.DataFrame("", index=data.index, columns=data.columns)
+      for col in compare_cols:
+        if col in styles.columns:
+          styles[col] = ordered_mask[col].map(
+              lambda changed: (
+                  "background-color: rgba(255, 213, 79, 0.35); font-weight: 600;"
+                  if changed
+                  else ""
+              )
+          )
+      return styles
+
+    st.caption(
+        "Highlighted cells changed compared to that player's previous entry."
+    )
+    styled_history = ordered_df.style.apply(
+        _highlight_changed_cells, axis=None
+    )
+    st.dataframe(styled_history, use_container_width=True, hide_index=True)
 
 st.divider()
 
