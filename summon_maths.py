@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 import pandas as pd
 import streamlit as st
@@ -36,6 +37,13 @@ EGG_SUMMON_COST = 100.0
 EGG_POINTS_PER_MERGE = 2250.0
 EGG_SKIP_ASCENSION_SUMMONS = 1935.0
 MAX_EGG_EXTRA_CHANCE = 50.0
+
+MOUNT_BASE_COST = 50.0
+MOUNT_POINTS_PER_UNIT = 1080.0
+MOUNT_SKIP_TIER_MOUNTS = 1980.0
+MOUNT_SKIP_TIER_MERGES = 1979.0
+MAX_MOUNT_EXTRA_CHANCE = 50.0
+MAX_MOUNT_COST_REDUCTION = 30.0
 
 
 def _prep_summon_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict]]:
@@ -131,6 +139,34 @@ def _parse_ascension(lvl_str: str) -> int:
     except ValueError:
       return 0
   return 0
+
+
+def _summon_mounts_in_batches(clockwinders: float, cost_reduction_pct: float) -> int:
+  """Spends clockwinders in 50-mount batches, then 15-mount batches, then singles."""
+  rem_w = max(0, int(math.floor(clockwinders)))
+  red_factor = max(0.0, 1.0 - cost_reduction_pct / 100.0)
+  unit_cost = MOUNT_BASE_COST * red_factor
+
+  if unit_cost <= 0:
+    return 0
+
+  summoned = 0
+
+  cost_50 = max(1, int(round(50 * unit_cost)))
+  batches_50 = rem_w // cost_50
+  summoned += batches_50 * 50
+  rem_w -= batches_50 * cost_50
+
+  cost_15 = max(1, int(round(15 * unit_cost)))
+  batches_15 = rem_w // cost_15
+  summoned += batches_15 * 15
+  rem_w -= batches_15 * cost_15
+
+  cost_1 = max(1, int(round(unit_cost)))
+  singles = rem_w // cost_1
+  summoned += singles
+
+  return summoned
 
 
 def compute_skill_pillar(
@@ -253,10 +289,15 @@ def compute_egg_pillar(
 
     mergers_avail = float(player.get("pets_to_merge") or 0.0)
     eggshells = float(player.get("Eggshells") or 0.0)
-    extra_chance = max(0.0, min(MAX_EGG_EXTRA_CHANCE, float(player.get("egg_summon_chance") or 0.0)))
+    extra_chance = max(
+        0.0,
+        min(MAX_EGG_EXTRA_CHANCE, float(player.get("egg_summon_chance") or 0.0)),
+    )
 
     pts_no_asc = EGG_POINTS_PER_MERGE * mergers_avail
-    efficiency_pct = ((100.0 + extra_chance) / (100.0 + MAX_EGG_EXTRA_CHANCE)) * 100.0
+    efficiency_pct = (
+        (100.0 + extra_chance) / (100.0 + MAX_EGG_EXTRA_CHANCE)
+    ) * 100.0
 
     base_eggs_from_shells = float(int(max(0.0, eggshells) // EGG_SUMMON_COST))
     expected_new_eggs = base_eggs_from_shells * (1.0 + extra_chance / 100.0)
@@ -273,14 +314,18 @@ def compute_egg_pillar(
 
     if can_ascend:
       skip_asc = cur_asc + 2
-      lvl38_skip_row = egg_map.get(f"38_0_{skip_asc}") if skip_asc <= 3 else None
+      lvl38_skip_row = (
+          egg_map.get(f"38_0_{skip_asc}") if skip_asc <= 3 else None
+      )
       skipped_tier = (
           lvl38_skip_row is not None
           and projected_summons >= float(lvl38_skip_row["Total required"])
       )
 
-      total_mergers_if_asc = mergers_avail + expected_new_eggs + (
-          EGG_SKIP_ASCENSION_SUMMONS if skipped_tier else 0.0
+      total_mergers_if_asc = (
+          mergers_avail
+          + expected_new_eggs
+          + (EGG_SKIP_ASCENSION_SUMMONS if skipped_tier else 0.0)
       )
       pts_if_asc = EGG_POINTS_PER_MERGE * total_mergers_if_asc
 
@@ -319,6 +364,130 @@ def compute_egg_pillar(
   return per_player_egg, candidates_df
 
 
+def compute_mount_pillar(
+    players_df: pd.DataFrame,
+    mount_df: pd.DataFrame,
+    mount_map: dict[str, dict],
+) -> tuple[dict[str, dict], pd.DataFrame]:
+  """Computes per-player mount summon/merger points and ascension candidates."""
+  per_player_mount: dict[str, dict] = {}
+  candidates: list[dict] = []
+
+  max_eff_rate = (1.0 + MAX_MOUNT_EXTRA_CHANCE / 100.0) / (
+      MOUNT_BASE_COST * (1.0 - MAX_MOUNT_COST_REDUCTION / 100.0)
+  )
+
+  for _, player in players_df.iterrows():
+    name = str(player.get("player_name") or "Unknown").strip()
+    raw_lvl = str(player.get("mount_summon_lvl") or "1_0_0").strip()
+    cur_asc = _parse_ascension(raw_lvl)
+    mount_cur, _ = parse_current_summons(raw_lvl, mount_map)
+
+    clockwinders = float(player.get("mount_clockwinders") or 0.0)
+    mount_mergers = float(player.get("mount_mergers") or 0.0)
+    cost_red = max(
+        0.0,
+        min(
+            MAX_MOUNT_COST_REDUCTION,
+            float(player.get("mount_cost_reduction") or 0.0),
+        ),
+    )
+    extra_chance = max(
+        0.0,
+        min(
+            MAX_MOUNT_EXTRA_CHANCE,
+            float(player.get("mount_extra_chance") or 0.0),
+        ),
+    )
+
+    base_summoned = _summon_mounts_in_batches(clockwinders, cost_red)
+    n_summoned = base_summoned * (1.0 + extra_chance / 100.0)
+
+    cur_eff_rate = (1.0 + extra_chance / 100.0) / (
+        MOUNT_BASE_COST * (1.0 - cost_red / 100.0)
+    )
+    efficiency_pct = (cur_eff_rate / max_eff_rate) * 100.0
+
+    # Without ascending: summon points + merge points across summoned & available mergers
+    total_units_no_asc = 2.0 * n_summoned + mount_mergers
+    pts_no_asc = (
+        MOUNT_POINTS_PER_UNIT * max(0.0, total_units_no_asc - 1.0)
+        if total_units_no_asc > 0
+        else 0.0
+    )
+
+    projected_summons = mount_cur + n_summoned
+    next_asc = cur_asc + 1
+    lvl48_next_row = mount_map.get(f"48_0_{next_asc}") if cur_asc < 3 else None
+
+    can_ascend = (
+        cur_asc < 3
+        and lvl48_next_row is not None
+        and projected_summons >= float(lvl48_next_row["Total required"])
+    )
+
+    if can_ascend:
+      skip_asc = cur_asc + 2
+      lvl48_skip_row = (
+          mount_map.get(f"48_0_{skip_asc}") if skip_asc <= 3 else None
+      )
+      skipped_tier = (
+          lvl48_skip_row is not None
+          and projected_summons >= float(lvl48_skip_row["Total required"])
+      )
+
+      lvl48_req = float(lvl48_next_row["Total required"])
+      summons_up_to_48 = max(0.0, lvl48_req - float(mount_cur))
+      post_48_summons = max(0.0, projected_summons - lvl48_req)
+
+      if skipped_tier:
+        pts_if_asc = pts_no_asc + MOUNT_POINTS_PER_UNIT * (
+            MOUNT_SKIP_TIER_MOUNTS
+            + MOUNT_SKIP_TIER_MERGES
+            + post_48_summons
+        )
+        mergers_if_asc = mount_mergers + MOUNT_SKIP_TIER_MERGES
+      else:
+        pts_if_asc = pts_no_asc + MOUNT_POINTS_PER_UNIT * (
+            summons_up_to_48 + post_48_summons
+        )
+        mergers_if_asc = mount_mergers
+
+      reached_row = find_reached_row(int(projected_summons), mount_df)
+      max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
+
+      candidates.append({
+          "Player": name,
+          "Mount Points (Ascend)": round(pts_if_asc, 1),
+          "Expected Mounts Summoned": round(n_summoned, 2),
+          "Skipped Ascension": "Yes" if skipped_tier else "No",
+          "Final Level": format_display_level(str(reached_row["Level"])),
+          "Max Tier": max_tier_name,
+          "Max Tier %": round(max_tier_pct, 2),
+          "Efficiency %": round(efficiency_pct, 2),
+          "Cost Red %": int(cost_red),
+          "Extra Chance %": int(extra_chance),
+      })
+    else:
+      pts_if_asc = 0.0
+      mergers_if_asc = mount_mergers
+
+    per_player_mount[name] = {
+        "no_asc": pts_no_asc,
+        "if_asc": pts_if_asc,
+        "mergers_if_asc": mergers_if_asc,
+    }
+
+  candidates_df = pd.DataFrame(candidates)
+  if not candidates_df.empty:
+    candidates_df = candidates_df.sort_values(
+        by=["Efficiency %", "Mount Points (Ascend)"],
+        ascending=[False, False],
+    ).reset_index(drop=True)
+
+  return per_player_mount, candidates_df
+
+
 def compute_player_summary(
     players_df: pd.DataFrame,
     summon_tables: dict[str, tuple[pd.DataFrame, dict[str, dict]]],
@@ -330,18 +499,18 @@ def compute_player_summary(
 
   per_player_skill, _ = compute_skill_pillar(players_df, skill_df, skill_map)
   per_player_egg, _ = compute_egg_pillar(players_df, egg_df, egg_map)
+  per_player_mount, _ = compute_mount_pillar(players_df, mount_df, mount_map)
   results = []
 
   for _, player in players_df.iterrows():
     name = str(player.get("player_name") or "Unknown").strip()
     skill_scores = per_player_skill.get(name, {"no_asc": 0.0, "if_asc": 0.0})
-    egg_scores = per_player_egg.get(name, {"no_asc": 0.0, "if_asc": 0.0, "tier": "—"})
-
-    # --- 3. MOUNTS (placeholder until mount rules are wired) ---
-    mount_cur, _ = parse_current_summons(player.get("mount_summon_lvl", "1_0_0"), mount_map)
-    clockwinders = float(player.get("mount_clockwinders") or 0.0)
-    mount_mergers = float(player.get("mount_mergers") or 0.0)
-    _ = find_reached_row(mount_cur + int(clockwinders), mount_df)
+    egg_scores = per_player_egg.get(
+        name, {"no_asc": 0.0, "if_asc": 0.0, "tier": "—"}
+    )
+    mount_scores = per_player_mount.get(
+        name, {"no_asc": 0.0, "if_asc": 0.0, "mergers_if_asc": 0.0}
+    )
 
     results.append({
         "player_name": name,
@@ -349,9 +518,9 @@ def compute_player_summary(
         "Skill ticket points if ascend": skill_scores["if_asc"],
         "Egg Points from mergers": egg_scores["no_asc"],
         "Ascend pet tier": egg_scores["tier"],
-        "Mount summon points without ascending": clockwinders,
-        "Mount summon points if ascending": clockwinders,
-        "Mount mergers if ascending": mount_mergers,
+        "Mount summon points without ascending": mount_scores["no_asc"],
+        "Mount summon points if ascending": mount_scores["if_asc"],
+        "Mount mergers if ascending": mount_scores["mergers_if_asc"],
     })
 
   if not results:
