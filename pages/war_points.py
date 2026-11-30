@@ -2,6 +2,7 @@ import streamlit as st
 from pvp_utils import load_player_resources
 from summon_maths import (
     compute_egg_pillar,
+    compute_mount_pillar,
     compute_player_summary,
     compute_skill_pillar,
     load_summon_tables,
@@ -26,9 +27,11 @@ if players_df is None or players_df.empty:
 summary_df = compute_player_summary(players_df, summon_tables)
 skill_df, skill_map = summon_tables["skill"]
 egg_df, egg_map = summon_tables["egg"]
+mount_df, mount_map = summon_tables["mount"]
 
 _, skill_ascend_df = compute_skill_pillar(players_df, skill_df, skill_map)
 _, egg_ascend_df = compute_egg_pillar(players_df, egg_df, egg_map)
+_, mount_ascend_df = compute_mount_pillar(players_df, mount_df, mount_map)
 
 total_skill_no_asc = summary_df["Skill ticket points without ascending"].sum()
 total_skill_if_asc = summary_df["Skill ticket points if ascend"].sum()
@@ -49,7 +52,7 @@ with st.expander("Skills", expanded=True):
           "Skill ticket points without ascending",
           "Skill ticket points if ascend",
       ]],
-      width="stretch",
+      use_container_width=True,
       hide_index=True,
   )
 
@@ -57,13 +60,13 @@ with st.expander("Skills", expanded=True):
   if skill_ascend_df.empty:
     st.info("No players currently have enough summons to safely ascend skills.")
   else:
-    st.dataframe(skill_ascend_df, width="stretch", hide_index=True)
+    st.dataframe(skill_ascend_df, use_container_width=True, hide_index=True)
 
 with st.expander("Eggs & Pets", expanded=False):
   st.subheader("Egg Merger Points")
   st.dataframe(
       summary_df[["player_name", "Egg Points from mergers", "Ascend pet tier"]],
-      width="stretch",
+      use_container_width=True,
       hide_index=True,
   )
 
@@ -71,9 +74,10 @@ with st.expander("Eggs & Pets", expanded=False):
   if egg_ascend_df.empty:
     st.info("No players currently have enough eggshells/summons to safely ascend pets.")
   else:
-    st.dataframe(egg_ascend_df, width="stretch", hide_index=True)
+    st.dataframe(egg_ascend_df, use_container_width=True, hide_index=True)
 
 with st.expander("Mounts", expanded=False):
+  st.subheader("Mount Points Summary")
   st.dataframe(
       summary_df[[
           "player_name",
@@ -81,6 +85,12 @@ with st.expander("Mounts", expanded=False):
           "Mount summon points if ascending",
           "Mount mergers if ascending",
       ]],
-      width="stretch",
+      use_container_width=True,
       hide_index=True,
   )
+
+  st.subheader("Eligible Mount Ascensions (Sorted by Efficiency)")
+  if mount_ascend_df.empty:
+    st.info("No players currently have enough clockwinders to safely ascend mounts.")
+  else:
+    st.dataframe(mount_ascend_df, use_container_width=True, hide_index=True)
