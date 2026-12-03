@@ -49,13 +49,25 @@ if not saved_df.empty and selected_player in saved_df["player_name"].values:
   )
 
 
+RARITY_COLS = [
+    "Common",
+    "Rare",
+    "Epic",
+    "Legendary",
+    "Ultimate",
+    "Mythic",
+    "Heroic",
+    "Infinite",
+    "Eternal",
+]
+
 with st.form("clan_resources_form"):
   if selected_player == None:
     st.subheader("Choose player you wish to update")
   else:
     st.subheader(f"Stats & Resources — {selected_player}")
 
-  d1, d2 = st.columns(2, vertical_alignment="bottom", wrap=False)
+  d1, d2 = st.columns(2, vertical_alignment="top", wrap=False)
   with d1:
     st.write("Power is needed for day 6 modelling, please update large jumps in power before day 6.") 
   with d2:
@@ -63,13 +75,6 @@ with st.form("clan_resources_form"):
         "Power (e.g. 25b)",
         value=format_compact_input(existing.get("power_val", 0.0)),
     )
-
-  s1, s2 = st.columns(2,wrap=False)
-  with s1:
-    hammers = st.number_input(
-        "Hammers", min_value=0, step=1, value=int(existing.get("hammers", 0))
-    )
-  with s2:
     clan_tech_vials = st.number_input(
         "Clan Tech Vials",
         min_value=0,
@@ -77,17 +82,26 @@ with st.form("clan_resources_form"):
         value=int(existing.get("clan_tech_vials", 0)),
     ) 
 
+  f1, f2 = st.columns(2,wrap=False)
+  with f1:
+    hammers = st.number_input(
+        "Hammers", min_value=0, step=1, value=int(existing.get("hammers", 0))
+    )
+  with f2:
+    forge_lvl = st.number_input(
+        "Forge level", min_value=1, step=1, max_value=50, value=int(existing.get("forge_lvl", 1))
+
   st.divider()
 
-  s3, s4 = st.columns(2,wrap=False)
-  with s3:
+  s1, s2 = st.columns(2,wrap=False)
+  with s1:
     skill_tickets = st.number_input(
         "Skill Tickets",
         min_value=0,
         step=1,
         value=int(existing.get("skill_tickets", 0)),
     )
-  with s4:
+  with s2:
     cost_options = list(range(200, 138, -2))
     default_cost = int(existing.get("skill_summon_cost", 200))
 
@@ -97,10 +111,10 @@ with st.form("clan_resources_form"):
         value=default_cost,
     )
     
-  s5, s6, s7 = st.columns(3, wrap=False)
+  s3, s4, s5 = st.columns(3, wrap=False)
   existing_skill_lvl = existing.get("skill_level", "1_0_0")
   ex_L, ex_sl, ex_A = skill_lvl_parse(existing_skill_lvl)
-  with s5:
+  with s3:
     skill_level1 = st.number_input(
         "Skill Level",
         min_value=1,
@@ -108,7 +122,7 @@ with st.form("clan_resources_form"):
         max_value=150,
         value=ex_L
     )
-  with s6:
+  with s4:
     skill_level2 = st.number_input(
         "Level Progression",
         min_value=0,
@@ -116,7 +130,7 @@ with st.form("clan_resources_form"):
         max_value=1500,
         value=ex_sl
     )
-  with s7:
+  with s5:
     skill_level3 = st.number_input(
         "Skill Ascensions",
         min_value=0,
@@ -136,6 +150,13 @@ with st.form("clan_resources_form"):
         step=1,
         value=int(existing.get("Eggshells", 0)),
     )
+  with e2:
+    pets_to_merge = st.number_input(
+        "Mergers Available",
+        min_value=0,
+        step=1,
+        value=int(existing.get("pets_to_merge", 0)),
+    )
   with e3:
     egg_summon_chance = st.slider(
         "Egg Summon Chance",
@@ -144,13 +165,7 @@ with st.form("clan_resources_form"):
         max_value=50,
         value=int(existing.get("egg_summon_chance", 0)),
     )
-  with e2:
-    pets_to_merge = st.number_input(
-        "Mergers Available",
-        min_value=0,
-        step=1,
-        value=int(existing.get("pets_to_merge", 0)),
-    )
+  
   e4, e5, e6 = st.columns(3, wrap=False)
   ex_egg_summon_l = existing.get("egg_summon_lvl", "1_0_0")
   ex_e1, ex_e2, ex_e3 = skill_lvl_parse(ex_egg_summon_l)
@@ -179,6 +194,29 @@ with st.form("clan_resources_form"):
         value=ex_e3
     )
   egg_summon_lvl=f"{egg_summon_lvl1}_{egg_summon_lvl2}_{egg_summon_lvl3}"
+  # existing pet
+  st.write("For accurate ascension data, please give values for a single pet please:
+  pet_tier = st.segmented_control(
+      "Pet rarity:", 
+      RARITY_COLS,
+      default=existing.get("pet_tier", "Legendary"), 
+      selection_mode="single", 
+      required=True,
+      wrap=True,
+  ) 
+  p1, p2, p3 = st.columns(3, wrap=False)
+  with p1:
+    pet_lvl = st.number_input("Pet level", min_value=1, step=1, max_value=100, value=existing.get("pet_lvl", 1))
+  with p2:
+    pet_dmg = st.text_input(
+        "Damage (e.g. 69b)",
+        value=format_compact_input(existing.get("pet_dmg", 0)),
+    )
+  with p3:
+    pet_health = st.text_input(
+        "Health (e.g. 552b)",
+        value=format_compact_input(existing.get("pet_health", 0)),
+    )
 
   st.divider()
 
