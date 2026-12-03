@@ -328,6 +328,7 @@ with st.form("clan_resources_form"):
           "player_name": selected_player,
           "power_val": parsed_power,
           "hammers": hammers,
+          "forge_lvl": forge_lvl, 
           "skill_tickets": skill_tickets,
           "skill_summon_cost": skill_summon_cost,
           "skill_level": skill_level,
@@ -335,11 +336,19 @@ with st.form("clan_resources_form"):
           "egg_summon_lvl": egg_summon_lvl,
           "egg_summon_chance": egg_summon_chance,
           "pets_to_merge": pets_to_merge,
+          "pet_tier": pet_tier,
+          "pet_lvl": pet_lvl,
+          "pet_dmg": pet_dmg,
+          "pet_health": pet_health,
           "mount_summon_lvl": mount_summon_lvl,
           "mount_clockwinders": mount_clockwinders,
           "mount_cost_reduction": mount_cost_reduction,
           "mount_extra_chance": mount_extra_chance,
-          "mount_mergers": mount_mergers, 
+          "mount_mergers": mount_mergers,
+          "mount_tier": mount_tier, 
+          "mount_lvl": moumt_lvl,
+          "mount_dmg": mount_dmg,
+          "mount_health": mount_health, 
           "clan_tech_vials": clan_tech_vials,
       }):
         st.success(f"Saved {selected_player}'s stats and resources!")
@@ -347,9 +356,6 @@ with st.form("clan_resources_form"):
         st.error("Select player to update first troll!")
       else:
         st.error("Failed to update database. Please try again.") 
-
-
-
 
 
 
