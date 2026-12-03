@@ -299,13 +299,13 @@ with st.form("clan_resources_form"):
   m8, m9, m10 = st.columns(3, wrap=False)
   with m8:
     mount_lvl = st.number_input("Mount level", min_value=1, step=1, max_value=100, value=existing.get("mount_lvl", 1))
-  with p2:
+  with m9:
     mount_dmg = st.text_input(
         "Damage (e.g. 69b)",
         value=format_compact_input(existing.get("mount_dmg", 0)),
         key="mount damage",
     )
-  with p3:
+  with m10:
     mount_health = st.text_input(
         "Health (e.g. 552b)",
         value=format_compact_input(existing.get("mount_health", 0)),
