@@ -195,7 +195,7 @@ with st.form("clan_resources_form"):
     )
   egg_summon_lvl=f"{egg_summon_lvl1}_{egg_summon_lvl2}_{egg_summon_lvl3}"
   # existing pet
-  st.write("For accurate ascension data, please give values for a single pet please:
+  st.write("For accurate ascension data, please give values for a single pet please:")
   pet_tier = st.segmented_control(
       "Pet rarity:", 
       RARITY_COLS,
