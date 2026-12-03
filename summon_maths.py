@@ -49,6 +49,110 @@ MAX_MOUNT_EXTRA_CHANCE = 50.0
 MAX_MOUNT_COST_REDUCTION = 30.0
 MOUNT_SAFE_TARGET_LVL = 48
 
+HAMMER_POINTS_BY_FORGE_LVL: dict[int, float] = {
+    1: 2.0,
+    2: 2.0,
+    3: 2.0,
+    4: 2.0,
+    5: 2.0,
+    6: 2.0,
+    7: 2.0,
+    8: 2.004,
+    9: 2.02,
+    10: 2.04,
+    11: 2.082,
+    12: 2.17,
+    13: 2.34,
+    14: 2.682,
+    15: 3.364,
+    16: 3.57,
+    17: 3.9985,
+    18: 4.0005,
+    19: 4.005,
+    20: 4.0125,
+    21: 4.0205,
+    22: 4.045,
+    23: 4.09,
+    24: 4.181,
+    25: 4.3625,
+    26: 4.5645,
+    27: 4.685,
+    28: 4.79,
+    29: 4.9306,
+    30: 5.0,
+    31: 5.0,
+    32: 5.0,
+    33: 5.0,
+    34: 5.0,
+    35: 5.0,
+    36: 5.0,
+    37: 5.0,
+    38: 5.0,
+    39: 5.0,
+    40: 5.0,
+    41: 5.0,
+    42: 5.0,
+    43: 5.0,
+    44: 5.0,
+    45: 5.0,
+    46: 5.0,
+    47: 5.0,
+    48: 5.0,
+    49: 5.0,
+    50: 5.0,
+}
+
+
+def get_hammer_points_per_hammer(forge_lvl) -> float:
+  """Returns points earned per hammer for a given forge level (clamped to 1..50)."""
+  try:
+    lvl = int(float(forge_lvl))
+  except (TypeError, ValueError):
+    lvl = 1
+  lvl = max(1, min(50, lvl))
+  return float(HAMMER_POINTS_BY_FORGE_LVL.get(lvl, 2.0))
+
+
+def compute_hammer_pillar(players_df: pd.DataFrame) -> pd.DataFrame:
+  """Computes total hammers, points per hammer, and total hammer points per player."""
+  if players_df is None or players_df.empty:
+    return pd.DataFrame(
+        columns=[
+            "player_name",
+            "hammers",
+            "forge_lvl",
+            "pts_per_hammer",
+            "hammer_points",
+        ]
+    )
+
+  rows = []
+  for _, row in players_df.iterrows():
+    name = str(row.get("player_name") or "").strip()
+    if not name:
+      continue
+    hammers = max(0, int(pd.to_numeric(row.get("hammers", 0), errors="coerce") or 0))
+    forge_lvl = max(
+        1,
+        min(
+            50,
+            int(pd.to_numeric(row.get("forge_lvl", 1), errors="coerce") or 1),
+        ),
+    )
+    pts_per_hammer = get_hammer_points_per_hammer(forge_lvl)
+    hammer_points = hammers * pts_per_hammer
+
+    rows.append({
+        "player_name": name,
+        "hammers": hammers,
+        "forge_lvl": forge_lvl,
+        "pts_per_hammer": pts_per_hammer,
+        "hammer_points": hammer_points,
+    })
+
+  return pd.DataFrame(rows)
+
+
 
 def _prep_summon_table(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, dict]]:
   """Normalizes summon CSV columns and returns (sorted_df, level_lookup_dict)."""
