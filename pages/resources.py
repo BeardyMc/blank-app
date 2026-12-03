@@ -89,7 +89,7 @@ with st.form("clan_resources_form"):
     )
   with f2:
     forge_lvl = st.number_input(
-        "Forge level", min_value=1, step=1, max_value=50, value=int(existing.get("forge_lvl", 1))
+        "Forge level", min_value=1, step=1, max_value=50, value=int(existing.get("forge_lvl", 1)))
 
   st.divider()
 
