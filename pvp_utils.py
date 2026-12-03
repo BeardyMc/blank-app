@@ -1197,55 +1197,71 @@ def load_player_resources() -> pd.DataFrame:
 
 
 def upsert_player_resources(data: dict) -> bool:
-  """Appends a new snapshot row to `player_resources` instead of overwriting."""
+  """Appends a new snapshot row to player_resources instead of overwriting."""
   now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
   params = (
       data["player_name"],
-      float(data["power_val"]),
-      int(data["hammers"]),
-      int(data["skill_tickets"]),
-      int(data["skill_summon_cost"]),
-      str(data["skill_level"]),
-      str(data["egg_summon_lvl"]),
-      int(data["egg_summon_chance"]),
-      int(data["pets_to_merge"]),
-      str(data["mount_summon_lvl"]),
-      int(data["mount_clockwinders"]),
-      int(data["mount_cost_reduction"]),
-      int(data["mount_extra_chance"]),
-      int(data["clan_tech_vials"]),
-      int(data["Eggshells"]),
-      int(data["mount_mergers"]),
+      float(data.get("power_val", 0.0)),
+      int(data.get("clan_tech_vials", 0)),
+      int(data.get("hammers", 0)),
+      int(data.get("forge_lvl", 1)),
+      int(data.get("skill_tickets", 0)),
+      int(data.get("skill_summon_cost", 200)),
+      str(data.get("skill_level", "1_0_0")),
+      int(data.get("Eggshells", 0)),
+      int(data.get("pets_to_merge", 0)),
+      int(data.get("egg_summon_chance", 0)),
+      str(data.get("egg_summon_lvl", "1_0_0")),
+      str(data.get("pet_tier", "Legendary")),
+      int(data.get("pet_lvl", 1)),
+      float(data.get("pet_dmg", 0.0)),
+      float(data.get("pet_health", 0.0)),
+      int(data.get("mount_clockwinders", 0)),
+      int(data.get("mount_mergers", 0)),
+      int(data.get("mount_cost_reduction", 0)),
+      int(data.get("mount_extra_chance", 0)),
+      str(data.get("mount_summon_lvl", "1_0_0")),
+      str(data.get("mount_tier", "Legendary")),
+      int(data.get("mount_lvl", 1)),
+      float(data.get("mount_dmg", 0.0)),
+      float(data.get("mount_health", 0.0)),
       now_utc,
   )
   insert_sql = """
-        INSERT INTO player_resources (
-            player_name,
-            power_val,
-            hammers,
-            skill_tickets,
-            skill_summon_cost,
-            skill_level,
-            egg_summon_lvl,
-            egg_summon_chance,
-            pets_to_merge,
-            mount_summon_lvl,
-            mount_clockwinders,
-            mount_cost_reduction,
-            mount_extra_chance,
-            clan_tech_vials,
-            Eggshells,
-            mount_mergers,
-            updated_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """
-
+      INSERT INTO player_resources (
+          player_name,
+          power_val,
+          clan_tech_vials,
+          hammers,
+          forge_lvl,
+          skill_tickets,
+          skill_summon_cost,
+          skill_level,
+          Eggshells,
+          pets_to_merge,
+          egg_summon_chance,
+          egg_summon_lvl,
+          pet_tier,
+          pet_lvl,
+          pet_dmg,
+          pet_health,
+          mount_clockwinders,
+          mount_mergers,
+          mount_cost_reduction,
+          mount_extra_chance,
+          mount_summon_lvl,
+          mount_tier,
+          mount_lvl,
+          mount_dmg,
+          mount_health,
+          updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  """
   def _op(conn):
     conn.execute(insert_sql, params)
     conn.commit()
     return True
-
   try:
     result = run_with_reconnect(_op)
     st.cache_data.clear()
