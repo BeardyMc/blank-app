@@ -287,7 +287,7 @@ with st.form("clan_resources_form"):
   # existing mount
   st.write("For accurate ascension data, please give values for your highest tier mount please:")
   mount_tier = st.segmented_control(
-      "Pet rarity:", 
+      "Mount rarity:", 
       RARITY_COLS,
       default=existing.get("pet_tier", "Legendary"), 
       selection_mode="single", 
