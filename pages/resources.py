@@ -212,13 +212,13 @@ with st.form("clan_resources_form"):
     pet_dmg = st.text_input(
         "Damage (e.g. 69b)",
         value=format_compact_input(existing.get("pet_dmg", 0.0)),
-        key="pet damage",
+        key=f"pet_dmg_{selected_player}",
     )
   with p3:
     pet_health = st.text_input(
         "Health (e.g. 552b)",
         value=format_compact_input(existing.get("pet_health", 0.0)),
-        key="pet health",
+        key=f"pet_health_{selected_player}",
     )
 
   st.divider()
@@ -303,13 +303,13 @@ with st.form("clan_resources_form"):
     mount_dmg = st.text_input(
         "Damage (e.g. 69b)",
         value=format_compact_input(existing.get("mount_dmg", 0.0)),
-        key="mount damage",
+        key=f"mount_damage_{selected_player}",
     )
   with m10:
     mount_health = st.text_input(
         "Health (e.g. 552b)",
         value=format_compact_input(existing.get("mount_health", 0.0)),
-        key="mount health",
+        key=f"mount_health_{selected_player}",
     )
 
   st.divider()
