@@ -291,7 +291,7 @@ with st.form("clan_resources_form"):
   mount_tier = st.segmented_control(
       "Mount rarity:", 
       RARITY_COLS,
-      default=existing.get("pet_tier", "Legendary"), 
+      default=existing.get("mount_tier", "Legendary"), 
       selection_mode="single", 
       required=True,
       wrap=True,
@@ -346,7 +346,7 @@ with st.form("clan_resources_form"):
           "mount_extra_chance": mount_extra_chance,
           "mount_mergers": mount_mergers,
           "mount_tier": mount_tier, 
-          "mount_lvl": moumt_lvl,
+          "mount_lvl": mount_lvl,
           "mount_dmg": mount_dmg,
           "mount_health": mount_health, 
           "clan_tech_vials": clan_tech_vials,
