@@ -194,8 +194,9 @@ with st.form("clan_resources_form"):
         value=ex_e3
     )
   egg_summon_lvl=f"{egg_summon_lvl1}_{egg_summon_lvl2}_{egg_summon_lvl3}"
+
   # existing pet
-  st.write("For accurate ascension data, please give values for a single pet please:")
+  st.write("For accurate ascension data, please give values for your highest tier pet please:")
   pet_tier = st.segmented_control(
       "Pet rarity:", 
       RARITY_COLS,
@@ -282,11 +283,40 @@ with st.form("clan_resources_form"):
     )
   mount_summon_lvl = f"{mount_summon_lvl1}_{mount_summon_lvl2}_{mount_summon_lvl3}"
 
+
+  # existing mount
+  st.write("For accurate ascension data, please give values for your highest tier mount please:")
+  mount_tier = st.segmented_control(
+      "Pet rarity:", 
+      RARITY_COLS,
+      default=existing.get("pet_tier", "Legendary"), 
+      selection_mode="single", 
+      required=True,
+      wrap=True,
+  ) 
+  m8, m9, m10 = st.columns(3, wrap=False)
+  with m8:
+    mount_lvl = st.number_input("Mount level", min_value=1, step=1, max_value=100, value=existing.get("mount_lvl", 1))
+  with p2:
+    mount_dmg = st.text_input(
+        "Damage (e.g. 69b)",
+        value=format_compact_input(existing.get("mount_dmg", 0)),
+    )
+  with p3:
+    mount_health = st.text_input(
+        "Health (e.g. 552b)",
+        value=format_compact_input(existing.get("mount_health", 0)),
+    )
+
   st.divider()
 
   if st.form_submit_button("Save to Database", use_container_width=True):
     try:
       parsed_power = parse_stat_value(power_input)
+      parsed_pet_dmg = parse_stat_value(pet_dmg) 
+      parsed_pet_health = parse_stat_value(pet_health)
+      parsed_mount_dmg = parse_stat_value(mount_dmg) 
+      parsed_mount_health = parse_stat_value(mount_health) 
     except ValueError as err:
       st.error(str(err))
     else:
