@@ -338,8 +338,8 @@ with st.form("clan_resources_form"):
           "pets_to_merge": pets_to_merge,
           "pet_tier": pet_tier,
           "pet_lvl": pet_lvl,
-          "pet_dmg": pet_dmg,
-          "pet_health": pet_health,
+          "pet_dmg": parsed_pet_dmg,
+          "pet_health": parsed_pet_health,
           "mount_summon_lvl": mount_summon_lvl,
           "mount_clockwinders": mount_clockwinders,
           "mount_cost_reduction": mount_cost_reduction,
@@ -347,8 +347,8 @@ with st.form("clan_resources_form"):
           "mount_mergers": mount_mergers,
           "mount_tier": mount_tier, 
           "mount_lvl": mount_lvl,
-          "mount_dmg": mount_dmg,
-          "mount_health": mount_health, 
+          "mount_dmg": parsed_mount_dmg,
+          "mount_health": parsed_mount_health, 
           "clan_tech_vials": clan_tech_vials,
       }):
         st.success(f"Saved {selected_player}'s stats and resources!")
