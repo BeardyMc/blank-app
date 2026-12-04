@@ -419,6 +419,7 @@ def skill_point_simulator(
 
     final_tier = format_display_level(str(final_row["Level"]))
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
+    should_ascend = ascensions > 0
 
     results.append({
         "Player": name,
