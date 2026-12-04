@@ -615,9 +615,11 @@ def _resolve_capped_row(
 
 
 BASE_CLOCKWINDER_COST = 50
+MAX_MOUNT_EXTRA_CHANCE = 50
 MOUNT_POINTS_PER_UNIT = 1080.0
 MOUNT_SAFE_LEVEL = 48
 MOUNT_ASCENSION_CAP_LEVEL = 100
+MAX_MOUNT_COST_REDUCTION = 30
 
 
 def _mount_tier_cap_total(
@@ -715,6 +717,7 @@ def mount_point_simulator(
       "tier_reached",
       "max_tier",
       "max_tier_pct",
+      "efficiency_pct", 
       "power_increase",
   ]
 
@@ -727,6 +730,10 @@ def mount_point_simulator(
   )
 
   results: list[dict] = []
+
+  max_eff_rate = (1.0 + MAX_MOUNT_EXTRA_CHANCE / 100.0) / (
+      BASE_CLOCKWINDER_COST * (1.0 - MAX_MOUNT_COST_REDUCTION / 100.0)
+  )
 
   for _, player in players_df.iterrows():
     name = str(player.get("player_name") or "Unknown").strip()
@@ -763,6 +770,10 @@ def mount_point_simulator(
     )
     extra_chance_mult = 1.0 + (extra_chance_pct / 100.0)
     min_cost = _mount_batch_cost(1, cost_red_pct)
+
+    
+    cur_eff_rate = extra_chance_mult / (BASE_CLOCKWINDER_COST * (1.0 - cost_red_pct / 100.0)) 
+    efficiency_pct = (cur_eff_rate / max_eff_rate) * 100.0 
 
     if cur_asc >= max_asc_in_csv:
       mounts_gained, leftover_resource = _clockwinders_to_mounts(
@@ -869,6 +880,7 @@ def mount_point_simulator(
         "tier_reached": final_tier,
         "max_tier": max_tier_name,
         "max_tier_pct": round(max_tier_pct, 2),
+        "efficiency_pct": efficiency_pct
         "power_increase": 0.0,
     })
 
