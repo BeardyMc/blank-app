@@ -1,12 +1,11 @@
 import streamlit as st
 from pvp_utils import load_player_resources
 from summon_maths import (
-    compute_egg_pillar,
-    compute_mount_pillar,
-    compute_player_summary,
-    compute_skill_pillar,
-    compute_hammer_pillar, 
+    compute_hammer_pillar,
+    egg_point_simulator,
     load_summon_tables,
+    mount_point_simulator,
+    skill_point_simulator,
 )
 
 if not st.session_state.get("arrival"):
@@ -25,44 +24,107 @@ if players_df is None or players_df.empty:
   st.info("No player resource data available yet.")
   st.stop()
 
-hammer_df = compute_hammer_pillar(players_df)
-
-total_hammers = (
-    int(hammer_df["hammers"].sum()) if not hammer_df.empty else 0
-)
-total_hammer_points = (
-    float(hammer_df["hammer_points"].sum()) if not hammer_df.empty else 0.0
-)
-
-summary_df = compute_player_summary(players_df, summon_tables)
 skill_df, skill_map = summon_tables["skill"]
 egg_df, egg_map = summon_tables["egg"]
 mount_df, mount_map = summon_tables["mount"]
 
-_, skill_ascend_df = compute_skill_pillar(players_df, skill_df, skill_map)
-_, egg_ascend_df = compute_egg_pillar(players_df, egg_df, egg_map)
-_, mount_ascend_df = compute_mount_pillar(players_df, mount_df, mount_map)
+hammer_df = compute_hammer_pillar(players_df)
+skill_sim_df = skill_point_simulator(players_df, skill_df, skill_map)
+egg_sim_df = egg_point_simulator(players_df, egg_df, egg_map)
+mount_sim_df = mount_point_simulator(players_df, mount_df, mount_map)
 
-total_skill_no_asc = summary_df["Skill ticket points without ascending"].sum()
-total_skill_if_asc = summary_df["Skill ticket points if ascend"].sum()
-total_egg_no_asc = summary_df["Egg Points from mergers"].sum()
+skill_ascend_df = (
+    skill_sim_df[skill_sim_df["should_ascend"] == True]
+    .sort_values(
+        by=["efficiency_pct", "points_from_ascending"],
+        ascending=[False, False],
+    )
+    .reset_index(drop=True)
+)
+egg_ascend_df = (
+    egg_sim_df[egg_sim_df["should_ascend"] == True]
+    .sort_values(
+        by=["efficiency_pct", "points_from_ascending"],
+        ascending=[False, False],
+    )
+    .reset_index(drop=True)
+)
+mount_ascend_df = (
+    mount_sim_df[mount_sim_df["should_ascend"] == True]
+    .sort_values(
+        by=[
+            "efficiency_pct",
+            "summon_points_from_ascending",
+            "merge_points_from_ascending",
+        ],
+        ascending=[False, False, False],
+    )
+    .reset_index(drop=True)
+)
+
+total_hammers = int(hammer_df["hammers"].sum()) if not hammer_df.empty else 0
+total_hammer_points = (
+    float(hammer_df["hammer_points"].sum()) if not hammer_df.empty else 0.0
+)
+
+total_skill_no_asc = (
+    float(skill_sim_df["max_points_without_ascending"].sum())
+    if not skill_sim_df.empty
+    else 0.0
+)
+total_skill_from_asc = (
+    float(skill_sim_df["points_from_ascending"].sum())
+    if not skill_sim_df.empty
+    else 0.0
+)
+
+total_egg_no_asc = (
+    float(egg_sim_df["max_points_without_ascending"].sum())
+    if not egg_sim_df.empty
+    else 0.0
+)
+total_egg_from_asc = (
+    float(egg_sim_df["points_from_ascending"].sum())
+    if not egg_sim_df.empty
+    else 0.0
+)
 total_egg_ascend_players = len(egg_ascend_df)
-total_mount_summon_no_asc = summary_df["Mount summon points without ascending"].sum()
-total_mount_merge_no_asc = summary_df["Mount merge points without ascending"].sum()
-total_mount_ascend_pts = summary_df["Ascending mounts points"].sum()
+
+total_mount_summon_no_asc = (
+    float(mount_sim_df["max_summon_points_without_ascending"].sum())
+    if not mount_sim_df.empty
+    else 0.0
+)
+total_mount_merge_no_asc = (
+    float(mount_sim_df["max_merge_points_without_ascending"].sum())
+    if not mount_sim_df.empty
+    else 0.0
+)
+total_mount_summon_from_asc = (
+    float(mount_sim_df["summon_points_from_ascending"].sum())
+    if not mount_sim_df.empty
+    else 0.0
+)
+total_mount_merge_from_asc = (
+    float(mount_sim_df["merge_points_from_ascending"].sum())
+    if not mount_sim_df.empty
+    else 0.0
+)
 total_mount_ascend_players = len(mount_ascend_df)
 
 m1, m2 = st.columns(2, wrap=False)
 m1.metric("Total Hammers", f"{total_hammers:,}")
 m2.metric("Hammer Points", f"{total_hammer_points:,.2f}")
 m1.metric("Skill Pts (No Ascend)", f"{total_skill_no_asc:,.0f}")
-m2.metric("Skill Pts (If Ascend)", f"{total_skill_if_asc:,.0f}")
-m1.metric("Egg Merger Pts", f"{total_egg_no_asc:,.0f}")
-m2.metric("Players Able to Ascend Pets", f"{total_egg_ascend_players}")
+m2.metric("Skill Pts (From Ascend)", f"{total_skill_from_asc:,.0f}")
+m1.metric("Egg Merger Pts (No Ascend)", f"{total_egg_no_asc:,.0f}")
+m2.metric("Egg Pts (From Ascend)", f"{total_egg_from_asc:,.0f}")
 m1.metric("Mount Summon Pts (No Ascend)", f"{total_mount_summon_no_asc:,.0f}")
+m2.metric("Mount Summon Pts (From Ascend)", f"{total_mount_summon_from_asc:,.0f}")
 m1.metric("Mount Merge Pts (No Ascend)", f"{total_mount_merge_no_asc:,.0f}")
-m2.metric("Ascending Mounts Points", f"{total_mount_ascend_pts:,.0f}")
-m2.metric("Players Able to Ascend Mounts",f"{total_mount_ascend_players}") 
+m2.metric("Mount Merge Pts (From Ascend)", f"{total_mount_merge_from_asc:,.0f}")
+m1.metric("Players Able to Ascend Pets", f"{total_egg_ascend_players}")
+m2.metric("Players Able to Ascend Mounts", f"{total_mount_ascend_players}")
 
 with st.expander("Hammers", expanded=False):
   if hammer_df.empty:
@@ -76,15 +138,25 @@ with st.expander("Hammers", expanded=False):
 
 with st.expander("Skills", expanded=False):
   st.subheader("Skill Points Summary")
-  st.dataframe(
-      summary_df[[
-          "player_name",
-          "Skill ticket points without ascending",
-          "Skill ticket points if ascend",
-      ]],
-      use_container_width=True,
-      hide_index=True,
-  )
+  if skill_sim_df.empty:
+    st.info("No player skill data available yet.")
+  else:
+    st.dataframe(
+        skill_sim_df[[
+            "Player",
+            "max_points_without_ascending",
+            "points_from_ascending",
+            "ascensions_gained",
+            "leftover_skill_tickets",
+            "tier_reached",
+            "max_tier",
+            "max_tier_pct",
+            "efficiency_pct",
+            "power_increase",
+        ]],
+        use_container_width=True,
+        hide_index=True,
+    )
 
   st.subheader("Eligible Skill Ascensions (Sorted by Efficiency)")
   if skill_ascend_df.empty:
@@ -94,35 +166,62 @@ with st.expander("Skills", expanded=False):
 
 with st.expander("Eggs & Pets", expanded=False):
   st.metric("No of players available to ascend", f"{total_egg_ascend_players}")
-  st.subheader("Egg Merger Points")
-  st.dataframe(
-      summary_df[["player_name", "Egg Points from mergers", "Ascend pet tier"]],
-      use_container_width=True,
-      hide_index=True,
-  )
+  st.subheader("Egg Merger & Ascension Summary")
+  if egg_sim_df.empty:
+    st.info("No player egg data available yet.")
+  else:
+    st.dataframe(
+        egg_sim_df[[
+            "Player",
+            "max_points_without_ascending",
+            "points_from_ascending",
+            "ascensions_gained",
+            "leftover_eggshells",
+            "tier_reached",
+            "max_tier",
+            "max_tier_pct",
+            "efficiency_pct",
+            "power_increase",
+        ]],
+        use_container_width=True,
+        hide_index=True,
+    )
 
   st.subheader("Eligible Pet Ascensions (Sorted by Efficiency)")
   if egg_ascend_df.empty:
-    st.info("No players currently have enough eggshells/summons to safely ascend pets.")
+    st.info(
+        "No players currently have enough eggshells/summons to safely ascend pets."
+    )
   else:
     st.dataframe(egg_ascend_df, use_container_width=True, hide_index=True)
 
 with st.expander("Mounts", expanded=False):
   st.subheader("Mount Points Summary")
-  st.dataframe(
-      summary_df[[
-          "player_name",
-          "Mount summon points without ascending",
-          "Mount merge points without ascending",
-          "Ascending mounts points",
-          "Mount mergers if ascending",
-      ]],
-      use_container_width=True,
-      hide_index=True,
-  )
+  if mount_sim_df.empty:
+    st.info("No player mount data available yet.")
+  else:
+    st.dataframe(
+        mount_sim_df[[
+            "Player",
+            "max_summon_points_without_ascending",
+            "max_merge_points_without_ascending",
+            "summon_points_from_ascending",
+            "merge_points_from_ascending",
+            "ascensions_gained",
+            "leftover_mount_clockwinders",
+            "tier_reached",
+            "max_tier",
+            "max_tier_pct",
+            "power_increase",
+        ]],
+        use_container_width=True,
+        hide_index=True,
+    )
 
   st.subheader("Eligible Mount Ascensions (Sorted by Efficiency)")
   if mount_ascend_df.empty:
-    st.info("No players currently have enough clockwinders to safely ascend mounts.")
+    st.info(
+        "No players currently have enough clockwinders to safely ascend mounts."
+    )
   else:
     st.dataframe(mount_ascend_df, use_container_width=True, hide_index=True)
