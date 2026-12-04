@@ -595,13 +595,266 @@ def _resolve_capped_row(
 
 
 
-MOUNT_BASE_COST = 50.0
+BASE_CLOCKWINDER_COST = 50
 MOUNT_POINTS_PER_UNIT = 1080.0
-MOUNT_SKIP_TIER_MOUNTS = 1980.0
-MOUNT_SKIP_TIER_MERGES = 1979.0
-MAX_MOUNT_EXTRA_CHANCE = 50.0
-MAX_MOUNT_COST_REDUCTION = 30.0
-MOUNT_SAFE_TARGET_LVL = 48
+MOUNT_SAFE_LEVEL = 48
+MOUNT_ASCENSION_CAP_LEVEL = 100
+
+
+def _mount_tier_cap_total(
+    active_asc: int,
+    max_asc_in_csv: int,
+    mount_map: dict[str, dict],
+) -> int | None:
+  """Returns 'Total required' for 100_0_{active_asc}, or 150_0_{active_asc} at top ascension."""
+  cap_lvl = MOUNT_ASCENSION_CAP_LEVEL if active_asc < max_asc_in_csv else 150
+  row = mount_map.get(f"{cap_lvl}_0_{active_asc}")
+  if row is not None:
+    return int(row["Total required"])
+  fallback = mount_map.get(f"{MOUNT_ASCENSION_CAP_LEVEL}_0_{active_asc}")
+  return int(fallback["Total required"]) if fallback is not None else None
+
+
+def _mount_batch_cost(batches: int, cost_red_pct: float) -> int:
+  """Returns clockwinder cost for `batches` (e.g. 1, 15, or 50), rounding up."""
+  if batches <= 0:
+    return 0
+  raw_cost = batches * BASE_CLOCKWINDER_COST * (1.0 - (cost_red_pct / 100.0))
+  return max(1, math.ceil(raw_cost - 1e-12))
+
+
+def _clockwinders_to_mounts(
+    clockwinders: int,
+    extra_chance_mult: float,
+    cost_red_pct: float,
+) -> tuple[int, int]:
+  """Converts clockwinders into estimated mounts gained and remaining clockwinders."""
+  rem = max(0, int(clockwinders))
+  summons = 0
+
+  for batch_size in (50, 15, 1):
+    batch_cost = _mount_batch_cost(batch_size, cost_red_pct)
+    if batch_cost > 0:
+      count = rem // batch_cost
+      summons += count * batch_size
+      rem %= batch_cost
+
+  est_summons = math.floor(summons * extra_chance_mult + 1e-12)
+  return est_summons, rem
+
+
+def _summons_to_clockwinders(
+    summons: int,
+    extra_chance_mult: float,
+    cost_red_pct: float,
+) -> int:
+  """Calculates clockwinders required to reach a target summon count using 50/15/1 batches."""
+  target = max(0, int(summons))
+  if target == 0:
+    return 0
+
+  mult = max(1.0, float(extra_chance_mult))
+  clockwinders = 0
+
+  max_batch = 50.0 * mult
+  max_cost = _mount_batch_cost(50, cost_red_pct)
+  mid_batch = 15.0 * mult
+  mid_cost = _mount_batch_cost(15, cost_red_pct)
+  min_batch = mult
+  min_cost = _mount_batch_cost(1, cost_red_pct)
+
+  max_count = math.floor((target / max_batch) + 1e-12)
+  clockwinders += max_count * max_cost
+  target = max(0.0, target - (max_count * max_batch))
+
+  mid_count = math.floor((target / mid_batch) + 1e-12)
+  clockwinders += mid_count * mid_cost
+  target = max(0.0, target - (mid_count * mid_batch))
+
+  if target > 1e-12:
+    min_count = math.ceil((target / min_batch) - 1e-12)
+    clockwinders += min_count * min_cost
+
+  return int(clockwinders)
+
+
+def mount_point_simulator(
+    players_df: pd.DataFrame,
+    mount_df: pd.DataFrame,
+    mount_map: dict[str, dict],
+) -> pd.DataFrame:
+  """Simulates mount clockwinder summons, mergers, and multi-tier ascensions per player."""
+  output_cols = [
+      "Player",
+      "max_summon_points_without_ascending",
+      "max_merge_points_without_ascending",
+      "should_ascend",
+      "summon_points_from_ascending",
+      "merge_points_from_ascending",
+      "ascensions_gained",
+      "leftover_mount_clockwinders",
+      "tier_reached",
+      "max_tier",
+      "max_tier_pct",
+      "power_increase",
+  ]
+
+  if players_df is None or players_df.empty:
+    return pd.DataFrame(columns=output_cols)
+
+  max_asc_in_csv = max(
+      (_parse_ascension(lvl) for lvl in mount_map.keys()),
+      default=3,
+  )
+
+  results: list[dict] = []
+
+  for _, player in players_df.iterrows():
+    name = str(player.get("player_name") or "Unknown").strip()
+    raw_lvl = str(player.get("mount_summon_lvl") or "1_0_0").strip()
+    current_cum, _ = parse_current_summons(raw_lvl, mount_map)
+    _, _, cur_asc = _parse_level_parts(raw_lvl)
+
+    current_mergers = max(
+        0,
+        int(
+            pd.to_numeric(player.get("mount_mergers", 0), errors="coerce") or 0
+        ),
+    )
+    leftover_resource = max(
+        0,
+        int(
+            pd.to_numeric(player.get("mount_clockwinders", 0), errors="coerce")
+            or 0
+        ),
+    )
+    cost_red_pct = max(
+        0.0,
+        float(
+            pd.to_numeric(player.get("mount_cost_reduction", 0), errors="coerce")
+            or 0.0
+        ),
+    )
+    extra_chance_pct = max(
+        0.0,
+        float(
+            pd.to_numeric(player.get("mount_extra_chance", 0), errors="coerce")
+            or 0.0
+        ),
+    )
+    extra_chance_mult = 1.0 + (extra_chance_pct / 100.0)
+    min_cost = _mount_batch_cost(1, cost_red_pct)
+
+    if cur_asc >= max_asc_in_csv:
+      mounts_gained, leftover_resource = _clockwinders_to_mounts(
+          leftover_resource, extra_chance_mult, cost_red_pct
+      )
+      summon_points_without_ascending = mounts_gained * MOUNT_POINTS_PER_UNIT
+      merge_points_without_ascending = (
+          mounts_gained + current_mergers
+      ) * MOUNT_POINTS_PER_UNIT
+      should_ascend = False
+      ascensions = 0
+      summon_points_from_ascending = 0.0
+      merge_points_from_ascending = 0.0
+      final_cum = current_cum + mounts_gained
+
+    else:
+      simulate_summons = current_cum
+      ascensions = 0
+      summon_points: list[float] = [0.0]
+      merge_points: list[float] = [current_mergers * MOUNT_POINTS_PER_UNIT]
+      active_asc = cur_asc
+
+      while leftover_resource >= min_cost:
+        cap_this_tier = _mount_tier_cap_total(
+            active_asc, max_asc_in_csv, mount_map
+        )
+        if cap_this_tier is None:
+          break
+
+        summons_to_cap = max(0, cap_this_tier - simulate_summons)
+        possible_mounts_summoned, pos_leftover_resource = (
+            _clockwinders_to_mounts(
+                leftover_resource, extra_chance_mult, cost_red_pct
+            )
+        )
+
+        if possible_mounts_summoned >= summons_to_cap:
+          mounts_gained = summons_to_cap
+          current_mergers += mounts_gained
+          # Clamp at tier cap so extra mounts don't spill into next ascension
+          simulate_summons = cap_this_tier
+          leftover_resource = max(
+              0,
+              leftover_resource
+              - _summons_to_clockwinders(
+                  mounts_gained, extra_chance_mult, cost_red_pct
+              ),
+          )
+
+          summon_points[ascensions] += mounts_gained * MOUNT_POINTS_PER_UNIT
+          merge_points[ascensions] = current_mergers * MOUNT_POINTS_PER_UNIT
+
+          if active_asc >= max_asc_in_csv:
+            break
+
+          next_asc = active_asc + 1
+          safe_next_row = mount_map.get(f"{MOUNT_SAFE_LEVEL}_0_{next_asc}")
+          if safe_next_row is None:
+            break
+
+          safe_next_cum = int(safe_next_row["Total required"])
+          rem_mount_summons, _ = _clockwinders_to_mounts(
+              leftover_resource, extra_chance_mult, cost_red_pct
+          )
+
+          if (simulate_summons + rem_mount_summons) < safe_next_cum:
+            break
+
+          ascensions += 1
+          current_mergers = 0
+          merge_points.append(0.0)
+          summon_points.append(0.0)
+          active_asc = next_asc
+
+        else:
+          mounts_gained = possible_mounts_summoned
+          leftover_resource = pos_leftover_resource
+          current_mergers += mounts_gained
+          simulate_summons += mounts_gained
+          summon_points[ascensions] += mounts_gained * MOUNT_POINTS_PER_UNIT
+          merge_points[ascensions] = current_mergers * MOUNT_POINTS_PER_UNIT
+          break
+
+      summon_points_without_ascending = summon_points[0]
+      merge_points_without_ascending = merge_points[0]
+      summon_points_from_ascending = float(sum(summon_points[1:]))
+      merge_points_from_ascending = float(sum(merge_points[1:]))
+      final_cum = simulate_summons
+      should_ascend = ascensions > 0
+
+    final_row = find_reached_row(final_cum, mount_df)
+    final_tier = format_display_level(str(final_row["Level"]))
+    max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
+
+    results.append({
+        "Player": name,
+        "max_summon_points_without_ascending": summon_points_without_ascending,
+        "max_merge_points_without_ascending": merge_points_without_ascending,
+        "should_ascend": should_ascend,
+        "summon_points_from_ascending": summon_points_from_ascending,
+        "merge_points_from_ascending": merge_points_from_ascending,
+        "ascensions_gained": ascensions,
+        "leftover_mount_clockwinders": leftover_resource,
+        "tier_reached": final_tier,
+        "max_tier": max_tier_name,
+        "max_tier_pct": round(max_tier_pct, 2),
+        "power_increase": 0.0,
+    })
+
+  return pd.DataFrame(results, columns=output_cols)
+
 
 
  
