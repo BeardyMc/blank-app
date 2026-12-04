@@ -188,6 +188,25 @@ def parse_current_summons(
   valid_offset = summon_offset if 0 <= summon_offset < step_cap else 0
   return base_total + valid_offset, row
 
+def _parse_level_parts(lvl_str: str) -> tuple[int, int, int]:
+  """Parses '{level}_{summon}_{ascension}' into (lvl, summon_offset, asc) ints."""
+  parts = str(lvl_str or "1_0_0").strip().split("_")
+  if len(parts) != 3:
+    return 1, 0, 0
+  try:
+    lvl = int(parts[0].strip())
+  except ValueError:
+    lvl = 1
+  try:
+    sub = int(parts[1].strip())
+  except ValueError:
+    sub = 0
+  try:
+    asc = max(0, int(parts[2].strip()))
+  except ValueError:
+    asc = 0
+  return lvl, sub, asc
+
 
 def find_reached_row(target_summons: int, sorted_df: pd.DataFrame) -> pd.Series:
   """Finds the highest CSV row whose 'Total required' is <= target_summons."""
