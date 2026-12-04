@@ -64,7 +64,7 @@ mount_ascend_df = (
 
 total_hammers = int(hammer_df["hammers"].sum()) if not hammer_df.empty else 0
 total_hammer_points = (
-    float(hammer_df["hammer_points"].sum()) if not hammer_df.empty else 0.0
+    int(hammer_df["hammer_points"].sum()) if not hammer_df.empty else 0
 )
 
 total_skill_no_asc = (
@@ -114,7 +114,7 @@ total_mount_ascend_players = len(mount_ascend_df)
 
 m1, m2 = st.columns(2, wrap=False)
 m1.metric("Total Hammers", f"{total_hammers:,}")
-m2.metric("Hammer Points", f"{total_hammer_points:,.2f}")
+m2.metric("Hammer Points", f"{total_hammer_points:,}")
 m1.metric("Skill Pts (No Ascend)", f"{total_skill_no_asc:,.0f}")
 m2.metric("Skill Pts (From Ascend)", f"{total_skill_from_asc:,.0f}")
 m1.metric("Egg Merger Pts (No Ascend)", f"{total_egg_no_asc:,.0f}")
