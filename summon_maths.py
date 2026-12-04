@@ -33,7 +33,8 @@ SUMMARY_COLS = [
 SKILL_POINTS_PER_SUMMON = 225.0
 SKILL_SUMMONS_PER_BATCH = 5
 MAX_SKILL_EFFICIENCY_COST = 140.0
-SKILL_SAFE_TARGET_LVL = 36
+SKILL_SAFE_LEVEL = 36
+SKILL_ASCENSION_CAP_LEVEL = 100
 
 EGG_SUMMON_COST = 100.0
 EGG_POINTS_PER_MERGE = 2250.0
@@ -226,30 +227,6 @@ def find_reached_row(target_summons: int, sorted_df: pd.DataFrame) -> pd.Series:
   return reached.iloc[-1]
 
 
-def _resolve_capped_row(
-    target_summons: float,
-    asc_tier: int,
-    sorted_df: pd.DataFrame,
-    by_level: dict[str, dict],
-) -> pd.Series:
-  """Resolves the CSV row for `target_summons`, preferring `100_0_{asc_tier}` when at a tier cap."""
-  cap_key = f"100_0_{asc_tier}"
-  if cap_key in by_level and float(by_level[cap_key]["Total required"]) == float(
-      target_summons
-  ):
-    row_dict = dict(by_level[cap_key])
-    row_dict["Level"] = cap_key
-    return pd.Series(row_dict)
-
-  # Restrict search to rows belonging to `asc_tier` so boundary ties don't leak into `1_0_{asc_tier+1}`
-  tier_df = sorted_df[
-      sorted_df["Level"].str.endswith(f"_{asc_tier}")
-  ].reset_index(drop=True)
-  if not tier_df.empty:
-    return find_reached_row(int(target_summons), tier_df)
-  return find_reached_row(int(target_summons), sorted_df)
-
-
 def format_display_level(level_str: str) -> str:
   """Formats '36_0_2' or '36_95_2' as '36 2⭐' without sub-step counts."""
   parts = str(level_str or "1_0_0").strip().split("_")
@@ -274,512 +251,199 @@ def _parse_ascension(lvl_str: str) -> int:
   parts = str(lvl_str or "1_0_0").strip().split("_")
   if len(parts) == 3:
     try:
-      return max(0, min(3, int(parts[2].strip())))
+      return max(0, int(parts[2].strip()))
     except ValueError:
       return 0
   return 0
 
 
-def _simulate_pillar_ascensions(
-    cur_summons: int,
-    cur_asc: int,
-    added_summons: float,
-    safe_target_lvl: int,
-    by_level: dict[str, dict],
-) -> tuple[bool, float, float, int, int]:
-  """Simulates summoning with safe ascension gating into subsequent tiers.
-
-  Ascending itself costs 0 summons (100_0_{a} and 1_0_{a+1} share Total required).
-  A player only enters `next_asc` if remaining summons can reach
-  `{safe_target_lvl}_0_{next_asc}` without dropping below safe power.
-  If blocked from entering `next_asc`, they stop at `100_0_{active_asc}` and
-  excess summons beyond that cap are excluded.
-
-  Returns:
-    ascended: True if player safely reached safe_target_lvl in at least cur_asc + 1
-    effective_added_summons: summons counted (capped if blocked from next ascension)
-    final_cumulative_summons: cumulative summons reached at the stopping point
-    tiers_ascended: number of ascensions safely entered (0, 1, 2, or 3)
-    final_asc_tier: ascension tier where simulation stopped
-  """
-  added = max(0.0, float(added_summons))
-  cur_total = float(cur_summons)
-
-  if cur_asc >= 3:
-    return False, added, cur_total + added, 0, 3
-
-  cap_cur_row = by_level.get(f"100_0_{cur_asc}")
-  cap_cur_req = (
-      float(cap_cur_row["Total required"]) if cap_cur_row else cur_total
-  )
-  to_cur_cap = max(0.0, cap_cur_req - cur_total)
-
-  spent_in_cur = min(added, to_cur_cap)
-  rem = max(0.0, added - spent_in_cur)
-  spent = spent_in_cur
-  final_total = cur_total + spent_in_cur
-  active_asc = cur_asc
-  tiers_ascended = 0
-
-  for next_asc in range(cur_asc + 1, 4):
-    start_row = by_level.get(f"1_0_{next_asc}")
-    safe_row = by_level.get(f"{safe_target_lvl}_0_{next_asc}")
-    if not start_row or not safe_row:
-      break
-
-    start_req = float(start_row["Total required"])
-    safe_req = float(safe_row["Total required"])
-    needed_for_safe = max(0.0, safe_req - start_req)
-
-    # Cannot safely reach safe_target_lvl in next_asc -> stop at current tier cap (100_0_{active_asc})
-    if rem < needed_for_safe:
-      cap_active_row = by_level.get(f"100_0_{active_asc}")
-      if cap_active_row:
-        cap_active_req = float(cap_active_row["Total required"])
-        final_total = cap_active_req
-        spent = max(0.0, cap_active_req - cur_total)
-      rem = 0.0
-      break
-
-    # Safe to enter next_asc
-    active_asc = next_asc
-    tiers_ascended += 1
-
-    if next_asc < 3:
-      cap_next_row = by_level.get(f"100_0_{next_asc}")
-      cap_next_req = (
-          float(cap_next_row["Total required"]) if cap_next_row else start_req
-      )
-      max_in_tier = max(0.0, cap_next_req - start_req)
-      tier_spend = min(rem, max_in_tier)
-      spent += tier_spend
-      rem -= tier_spend
-      final_total = start_req + tier_spend
-    else:
-      # Safely in A3 past safe_target_lvl -> spend all remaining summons
-      spent += rem
-      final_total = start_req + rem
-      rem = 0.0
-
-  return (tiers_ascended > 0), spent, final_total, tiers_ascended, active_asc
-
-
-def _summon_mounts_in_batches(
-    clockwinders: float, cost_reduction_pct: float
-) -> int:
-  """Spends clockwinders in 50-mount batches, then 15-mount batches, then singles."""
-  rem_w = max(0, int(math.floor(clockwinders)))
-  red_factor = max(0.0, 1.0 - cost_reduction_pct / 100.0)
-  unit_cost = MOUNT_BASE_COST * red_factor
-
-  if unit_cost <= 0:
-    return 0
-
-  summoned = 0
-
-  cost_50 = max(1, int(round(50 * unit_cost)))
-  batches_50 = rem_w // cost_50
-  summoned += batches_50 * 50
-  rem_w -= batches_50 * cost_50
-
-  cost_15 = max(1, int(round(15 * unit_cost)))
-  batches_15 = rem_w // cost_15
-  summoned += batches_15 * 15
-  rem_w -= batches_15 * cost_15
-
-  cost_1 = max(1, int(round(unit_cost)))
-  singles = rem_w // cost_1
-  summoned += singles
-
-  return summoned
-
-
-def compute_skill_pillar(
+def skill_point_simulator(
     players_df: pd.DataFrame,
-    skill_df: pd.DataFrame,
-    skill_map: dict[str, dict],
-) -> tuple[dict[str, dict[str, float]], pd.DataFrame]:
-  """Computes per-player skill points and an ascension-eligible ranking table."""
-  per_player_skill: dict[str, dict[str, float]] = {}
-  candidates: list[dict] = []
+    skill_df: pd.DataFrame | None = None,
+    skill_map: dict[str, dict] | None = None,
+) -> pd.DataFrame:
+  """Simulates skill summons & multi-tier ascensions per player."""
+  output_cols = [
+      "Player",
+      "max_points_without_ascending",
+      "should_ascend",
+      "points_from_ascending",
+      "ascensions_gained",
+      "leftover_skill_tickets",
+      "tier_reached",
+      "max_tier",
+      "max_tier_pct",
+      "efficiency_pct",
+      "power_increase",
+  ]
+
+  if players_df is None or players_df.empty:
+    return pd.DataFrame(columns=output_cols)
+
+  if skill_df is None or skill_map is None:
+    skill_df, skill_map = load_skill_table()
+
+  # Highest ascension defined in skill_summons.csv (currently 3, scales automatically if expanded)
+  max_asc_in_csv = max(
+      (_parse_ascension(lvl) for lvl in skill_map.keys()),
+      default=3,
+  )
+
+  results: list[dict] = []
 
   for _, player in players_df.iterrows():
     name = str(player.get("player_name") or "Unknown").strip()
     raw_lvl = str(player.get("skill_level") or "1_0_0").strip()
     cur_asc = _parse_ascension(raw_lvl)
-    skill_cur, _ = parse_current_summons(raw_lvl, skill_map)
+    current_cum, _ = parse_current_summons(raw_lvl, skill_map)
 
-    cost = float(player.get("skill_summon_cost") or 0.0)
-    tickets = float(player.get("skill_tickets") or 0.0)
+    leftover_resource = int(
+        pd.to_numeric(player.get("skill_tickets", 0), errors="coerce") or 0
+    )
+    cost = int(
+        pd.to_numeric(player.get("skill_summon_cost", 0), errors="coerce") or 0
+    )
 
     if cost > 0:
-      summons_avail = SKILL_SUMMONS_PER_BATCH * int(tickets // cost)
-      efficiency_pct = (MAX_SKILL_EFFICIENCY_COST / cost) * 100.0
+      batches = leftover_resource // cost
+      possible_summons = SKILL_SUMMONS_PER_BATCH * batches
+      efficiency_pct = round((MAX_SKILL_EFFICIENCY_COST / float(cost)) * 100.0, 2)
     else:
-      summons_avail = 0
+      batches = 0
+      possible_summons = 0
       efficiency_pct = 0.0
 
-    # Already starting in A3: no ascension gate, all summons are valid
-    if cur_asc >= 3:
-      pts = SKILL_POINTS_PER_SUMMON * summons_avail
-      per_player_skill[name] = {"no_asc": pts, "if_asc": pts}
-      continue
+    # Already at max ascension in CSV: no further ascension gate exists
+    if cur_asc >= max_asc_in_csv:
+      points_without_ascending = SKILL_POINTS_PER_SUMMON * possible_summons
+      should_ascend = False
+      ascensions = 0
+      points_from_ascending = 0.0
+      leftover_resource -= batches * cost
+      final_cum = current_cum + possible_summons
 
-    cap_cur_row = skill_map.get(f"100_0_{cur_asc}")
-    cap_cur_total = (
-        int(cap_cur_row["Total required"]) if cap_cur_row else skill_cur
-    )
-    summons_to_cap = max(0, cap_cur_total - skill_cur)
-
-    used_no_asc = min(summons_avail, summons_to_cap)
-    pts_no_asc = SKILL_POINTS_PER_SUMMON * used_no_asc
-
-    (
-        can_ascend,
-        total_used_if_asc,
-        final_summon_total,
-        _,
-        final_asc_tier,
-    ) = _simulate_pillar_ascensions(
-        cur_summons=skill_cur,
-        cur_asc=cur_asc,
-        added_summons=float(summons_avail),
-        safe_target_lvl=SKILL_SAFE_TARGET_LVL,
-        by_level=skill_map,
-    )
-
-    if can_ascend:
-      pts_if_asc = SKILL_POINTS_PER_SUMMON * total_used_if_asc
-      reached_row = _resolve_capped_row(
-          final_summon_total, final_asc_tier, skill_df, skill_map
-      )
-      max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
-
-      candidates.append({
-          "Player": name,
-          "Skill Points (Ascend)": pts_if_asc,
-          "Points Gain vs No Ascend": pts_if_asc - pts_no_asc,
-          "Final Level": format_display_level(str(reached_row["Level"])),
-          "Max Tier": max_tier_name,
-          "Max Tier %": round(max_tier_pct, 2),
-          "Efficiency %": round(efficiency_pct, 2),
-          "Summon Cost": int(cost) if cost > 0 else 0,
-      })
     else:
-      pts_if_asc = 0.0
+      simulate_summons = current_cum
+      should_ascend = False
+      ascensions = 0
+      points = [0.0]
+      active_asc = cur_asc
 
-    per_player_skill[name] = {"no_asc": pts_no_asc, "if_asc": pts_if_asc}
+      # Step 1 batch (5 summons) at a time while tickets cover a summon batch
+      while leftover_resource >= cost:
+        next_asc = active_asc + 1
+        cap_key = f"{SKILL_ASCENSION_CAP_LEVEL}_0_{active_asc}"
+        safe_next_key = f"{SKILL_SAFE_LEVEL}_0_{next_asc}"
 
-  candidates_df = pd.DataFrame(candidates)
-  if not candidates_df.empty:
-    candidates_df = candidates_df.sort_values(
-        by=["Efficiency %", "Skill Points (Ascend)"],
-        ascending=[False, False],
-    ).reset_index(drop=True)
-
-  return per_player_skill, candidates_df
-
-
-def compute_egg_pillar(
-    players_df: pd.DataFrame,
-    egg_df: pd.DataFrame,
-    egg_map: dict[str, dict],
-) -> tuple[dict[str, dict], pd.DataFrame]:
-  """Computes per-player egg merger/ascension points and ascension candidates."""
-  per_player_egg: dict[str, dict] = {}
-  candidates: list[dict] = []
-
-  for _, player in players_df.iterrows():
-    name = str(player.get("player_name") or "Unknown").strip()
-    raw_lvl = str(player.get("egg_summon_lvl") or "1_0_0").strip()
-    cur_asc = _parse_ascension(raw_lvl)
-    egg_cur, _ = parse_current_summons(raw_lvl, egg_map)
-
-    mergers_avail = float(player.get("pets_to_merge") or 0.0)
-    eggshells = float(player.get("Eggshells") or 0.0)
-    extra_chance = max(
-        0.0,
-        min(
-            MAX_EGG_EXTRA_CHANCE, float(player.get("egg_summon_chance") or 0.0)
-        ),
-    )
-
-    pts_no_asc = EGG_POINTS_PER_MERGE * mergers_avail
-    efficiency_pct = (
-        (100.0 + extra_chance) / (100.0 + MAX_EGG_EXTRA_CHANCE)
-    ) * 100.0
-
-    base_eggs_from_shells = float(int(max(0.0, eggshells) // EGG_SUMMON_COST))
-    expected_new_eggs = base_eggs_from_shells * (1.0 + extra_chance / 100.0)
-
-    # Already starting in A3: no ascension gate
-    if cur_asc >= 3:
-      pts_a3 = EGG_POINTS_PER_MERGE * (mergers_avail + expected_new_eggs)
-      per_player_egg[name] = {
-          "no_asc": pts_no_asc,
-          "if_asc": pts_a3,
-          "tier": "—",
-      }
-      continue
-
-    (
-        can_ascend,
-        effective_eggs,
-        final_summon_total,
-        tiers_ascended,
-        final_asc_tier,
-    ) = _simulate_pillar_ascensions(
-        cur_summons=egg_cur,
-        cur_asc=cur_asc,
-        added_summons=expected_new_eggs,
-        safe_target_lvl=EGG_SAFE_TARGET_LVL,
-        by_level=egg_map,
-    )
-
-    if can_ascend:
-      skipped_tiers = max(0, tiers_ascended - 1)
-      total_mergers_if_asc = (
-          mergers_avail
-          + effective_eggs
-          + (skipped_tiers * EGG_SKIP_ASCENSION_SUMMONS)
-      )
-      pts_if_asc = EGG_POINTS_PER_MERGE * total_mergers_if_asc
-
-      reached_row = _resolve_capped_row(
-          final_summon_total, final_asc_tier, egg_df, egg_map
-      )
-      tier_label = format_display_level(str(reached_row["Level"]))
-      max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
-
-      candidates.append({
-          "Player": name,
-          "Egg Points (Ascend)": pts_if_asc,
-          "Expected Eggs from Shells": round(effective_eggs, 2),
-          "Skipped Ascension": "Yes" if skipped_tiers > 0 else "No",
-          "Ascend Pet Tier": tier_label,
-          "Max Tier": max_tier_name,
-          "Max Tier %": round(max_tier_pct, 2),
-          "Efficiency %": round(efficiency_pct, 2),
-          "Extra Chance %": int(extra_chance),
-      })
-    else:
-      pts_if_asc = 0.0
-      tier_label = "—"
-
-    per_player_egg[name] = {
-        "no_asc": pts_no_asc,
-        "if_asc": pts_if_asc,
-        "tier": tier_label,
-    }
-
-  candidates_df = pd.DataFrame(candidates)
-  if not candidates_df.empty:
-    candidates_df = candidates_df.sort_values(
-        by=["Efficiency %", "Egg Points (Ascend)"],
-        ascending=[False, False],
-    ).reset_index(drop=True)
-
-  return per_player_egg, candidates_df
-
-
-def compute_mount_pillar(
-    players_df: pd.DataFrame,
-    mount_df: pd.DataFrame,
-    mount_map: dict[str, dict],
-) -> tuple[dict[str, dict], pd.DataFrame]:
-  """Computes per-player mount summon/merge/ascend points and ascension candidates."""
-  per_player_mount: dict[str, dict] = {}
-  candidates: list[dict] = []
-
-  max_eff_rate = (1.0 + MAX_MOUNT_EXTRA_CHANCE / 100.0) / (
-      MOUNT_BASE_COST * (1.0 - MAX_MOUNT_COST_REDUCTION / 100.0)
-  )
-
-  for _, player in players_df.iterrows():
-    name = str(player.get("player_name") or "Unknown").strip()
-    raw_lvl = str(player.get("mount_summon_lvl") or "1_0_0").strip()
-    cur_asc = _parse_ascension(raw_lvl)
-    mount_cur, _ = parse_current_summons(raw_lvl, mount_map)
-
-    clockwinders = float(player.get("mount_clockwinders") or 0.0)
-    mount_mergers = float(player.get("mount_mergers") or 0.0)
-    cost_red = max(
-        0.0,
-        min(
-            MAX_MOUNT_COST_REDUCTION,
-            float(player.get("mount_cost_reduction") or 0.0),
-        ),
-    )
-    extra_chance = max(
-        0.0,
-        min(
-            MAX_MOUNT_EXTRA_CHANCE,
-            float(player.get("mount_extra_chance") or 0.0),
-        ),
-    )
-
-    base_summoned = _summon_mounts_in_batches(clockwinders, cost_red)
-    n_summoned = base_summoned * (1.0 + extra_chance / 100.0)
-
-    cur_eff_rate = (1.0 + extra_chance / 100.0) / (
-        MOUNT_BASE_COST * (1.0 - cost_red / 100.0)
-    )
-    efficiency_pct = (cur_eff_rate / max_eff_rate) * 100.0
-
-    # Already starting in A3: no ascension gate, all summons are valid
-    if cur_asc >= 3:
-      summon_pts_a3 = MOUNT_POINTS_PER_UNIT * n_summoned
-      total_mergeable_a3 = n_summoned + mount_mergers
-      merge_pts_a3 = (
-          MOUNT_POINTS_PER_UNIT * max(0.0, total_mergeable_a3 - 1.0)
-          if total_mergeable_a3 > 0
-          else 0.0
-      )
-      total_a3 = summon_pts_a3 + merge_pts_a3
-      per_player_mount[name] = {
-          "summon_no_asc": summon_pts_a3,
-          "merge_no_asc": merge_pts_a3,
-          "ascend_pts": total_a3,
-          "mergers_if_asc": mount_mergers,
-      }
-      continue
-
-    # Without ascending: capped at 100_0_{cur_asc}
-    cap_cur_row = mount_map.get(f"100_0_{cur_asc}")
-    cap_cur_req = (
-        float(cap_cur_row["Total required"])
-        if cap_cur_row
-        else float(mount_cur)
-    )
-    summons_no_asc_capped = min(
-        n_summoned, max(0.0, cap_cur_req - float(mount_cur))
-    )
-
-    summon_pts_no_asc = MOUNT_POINTS_PER_UNIT * summons_no_asc_capped
-    total_mergeable_no_asc = summons_no_asc_capped + mount_mergers
-    merge_pts_no_asc = (
-        MOUNT_POINTS_PER_UNIT * max(0.0, total_mergeable_no_asc - 1.0)
-        if total_mergeable_no_asc > 0
-        else 0.0
-    )
-    base_no_asc_total = summon_pts_no_asc + merge_pts_no_asc
-
-    (
-        can_ascend,
-        effective_summoned,
-        final_summon_total,
-        tiers_ascended,
-        final_asc_tier,
-    ) = _simulate_pillar_ascensions(
-        cur_summons=mount_cur,
-        cur_asc=cur_asc,
-        added_summons=n_summoned,
-        safe_target_lvl=MOUNT_SAFE_TARGET_LVL,
-        by_level=mount_map,
-    )
-
-    if can_ascend:
-      skipped_tiers = max(0, tiers_ascended - 1)
-      lvl48_next_req = float(
-          mount_map[f"{MOUNT_SAFE_TARGET_LVL}_0_{cur_asc + 1}"][
-              "Total required"
-          ]
-      )
-      summons_up_to_48 = max(0.0, lvl48_next_req - float(mount_cur))
-      post_48_summons = max(0.0, final_summon_total - lvl48_next_req)
-
-      if skipped_tiers > 0:
-        ascend_pts = base_no_asc_total + MOUNT_POINTS_PER_UNIT * (
-            skipped_tiers * (MOUNT_SKIP_TIER_MOUNTS + MOUNT_SKIP_TIER_MERGES)
-            + post_48_summons
+        cap_this_tier = (
+            int(skill_map[cap_key]["Total required"])
+            if cap_key in skill_map
+            else None
         )
-        mergers_if_asc = mount_mergers + skipped_tiers * MOUNT_SKIP_TIER_MERGES
-      else:
-        ascend_pts = base_no_asc_total + MOUNT_POINTS_PER_UNIT * (
-            summons_up_to_48 + post_48_summons
-        )
-        mergers_if_asc = mount_mergers
 
-      reached_row = _resolve_capped_row(
-          final_summon_total, final_asc_tier, mount_df, mount_map
-      )
-      max_tier_name, max_tier_pct = _get_max_unlocked_rarity(reached_row)
+        # Check if we are already at the lvl 100 ascension gate of active_asc
+        if cap_this_tier is not None and simulate_summons >= cap_this_tier:
+          if next_asc > max_asc_in_csv or safe_next_key not in skill_map:
+            break
 
-      candidates.append({
-          "Player": name,
-          "Ascending mounts points": round(ascend_pts, 1),
-          "Expected Mounts Summoned": round(effective_summoned, 2),
-          "Skipped Ascension": "Yes" if skipped_tiers > 0 else "No",
-          "Final Level": format_display_level(str(reached_row["Level"])),
-          "Max Tier": max_tier_name,
-          "Max Tier %": round(max_tier_pct, 2),
-          "Efficiency %": round(efficiency_pct, 2),
-          "Cost Red %": int(cost_red),
-          "Extra Chance %": int(extra_chance),
-      })
-    else:
-      ascend_pts = 0.0
-      mergers_if_asc = mount_mergers
+          safe_next_cum = int(skill_map[safe_next_key]["Total required"])
+          max_extra_summons = SKILL_SUMMONS_PER_BATCH * (
+              leftover_resource // cost
+          )
 
-    per_player_mount[name] = {
-        "summon_no_asc": summon_pts_no_asc,
-        "merge_no_asc": merge_pts_no_asc,
-        "ascend_pts": ascend_pts,
-        "mergers_if_asc": mergers_if_asc,
-    }
+          # Gate check: can remaining tickets carry us to safe lvl 36 in next_asc?
+          if (simulate_summons + max_extra_summons) < safe_next_cum:
+            should_ascend = False
+            break
 
-  candidates_df = pd.DataFrame(candidates)
-  if not candidates_df.empty:
-    candidates_df = candidates_df.sort_values(
-        by=["Efficiency %", "Ascending mounts points"],
-        ascending=[False, False],
-    ).reset_index(drop=True)
+          # Safe to ascend into next_asc
+          should_ascend = True
+          ascensions += 1
+          active_asc = next_asc
+          points.append(0.0)
 
-  return per_player_mount, candidates_df
+        # Once in the top ascension at or past its safe level (e.g. 36_0_3),
+        # spend all remaining full batches in one go and exit cleanly.
+        top_safe_key = f"{SKILL_SAFE_LEVEL}_0_{max_asc_in_csv}"
+        if (
+            active_asc == max_asc_in_csv
+            and top_safe_key in skill_map
+            and simulate_summons >= int(skill_map[top_safe_key]["Total required"])
+        ):
+          full_batches = leftover_resource // cost
+          extra_summons = SKILL_SUMMONS_PER_BATCH * full_batches
+          simulate_summons += extra_summons
+          points[ascensions] += SKILL_POINTS_PER_SUMMON * extra_summons
+          leftover_resource %= cost
+          break
 
+        # Spend 1 batch (cost tickets -> 5 summons)
+        leftover_resource -= cost
+        if cap_this_tier is not None and active_asc < max_asc_in_csv:
+          # Cap batch so it lands cleanly on 100_0_{active_asc} before testing the gate
+          room_in_tier = max(0, cap_this_tier - simulate_summons)
+          spent_summons = min(SKILL_SUMMONS_PER_BATCH, room_in_tier)
+        else:
+          spent_summons = SKILL_SUMMONS_PER_BATCH
 
-def compute_player_summary(
-    players_df: pd.DataFrame,
-    summon_tables: dict[str, tuple[pd.DataFrame, dict[str, dict]]],
-) -> pd.DataFrame:
-  """Builds the per-player summary table sequentially across all players."""
-  skill_df, skill_map = summon_tables["skill"]
-  egg_df, egg_map = summon_tables["egg"]
-  mount_df, mount_map = summon_tables["mount"]
+        simulate_summons += spent_summons
+        points[ascensions] += SKILL_POINTS_PER_SUMMON * spent_summons
 
-  per_player_skill, _ = compute_skill_pillar(players_df, skill_df, skill_map)
-  per_player_egg, _ = compute_egg_pillar(players_df, egg_df, egg_map)
-  per_player_mount, _ = compute_mount_pillar(players_df, mount_df, mount_map)
-  results = []
+      points_without_ascending = points[0]
+      points_from_ascending = float(sum(points[1:]))
+      final_cum = simulate_summons
 
-  for _, player in players_df.iterrows():
-    name = str(player.get("player_name") or "Unknown").strip()
-    skill_scores = per_player_skill.get(name, {"no_asc": 0.0, "if_asc": 0.0})
-    egg_scores = per_player_egg.get(
-        name, {"no_asc": 0.0, "if_asc": 0.0, "tier": "—"}
-    )
-    mount_scores = per_player_mount.get(
-        name,
-        {
-            "summon_no_asc": 0.0,
-            "merge_no_asc": 0.0,
-            "ascend_pts": 0.0,
-            "mergers_if_asc": 0.0,
-        },
-    )
+    final_row = find_reached_row(final_cum, skill_df)
+    final_tier = format_display_level(str(final_row["Level"]))
+    max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
 
     results.append({
-        "player_name": name,
-        "Skill ticket points without ascending": skill_scores["no_asc"],
-        "Skill ticket points if ascend": skill_scores["if_asc"],
-        "Egg Points from mergers": egg_scores["no_asc"],
-        "Ascend pet tier": egg_scores["tier"],
-        "Mount summon points without ascending": mount_scores["summon_no_asc"],
-        "Mount merge points without ascending": mount_scores["merge_no_asc"],
-        "Ascending mounts points": mount_scores["ascend_pts"],
-        "Mount mergers if ascending": mount_scores["mergers_if_asc"],
+        "Player": name,
+        "max_points_without_ascending": points_without_ascending,
+        "should_ascend": should_ascend,
+        "points_from_ascending": points_from_ascending,
+        "ascensions_gained": ascensions,
+        "leftover_skill_tickets": leftover_resource,
+        "tier_reached": final_tier,
+        "max_tier": max_tier_name,
+        "max_tier_pct": round(max_tier_pct, 2),
+        "efficiency_pct": efficiency_pct,
+        "power_increase": 0.0,
     })
 
-  if not results:
-    return pd.DataFrame(columns=SUMMARY_COLS)
-  return pd.DataFrame(results)[SUMMARY_COLS]
+  return pd.DataFrame(results, columns=output_cols)
+
+
+
+
+
+
+
+
+
+
+
+ #### old, keeping in case problem later. 
+def _resolve_capped_row(
+    target_summons: float,
+    asc_tier: int,
+    sorted_df: pd.DataFrame,
+    by_level: dict[str, dict],
+) -> pd.Series:
+  """Resolves the CSV row for `target_summons`, preferring `100_0_{asc_tier}` when at a tier cap."""
+  cap_key = f"100_0_{asc_tier}"
+  if cap_key in by_level and float(by_level[cap_key]["Total required"]) == float(
+      target_summons
+  ):
+    row_dict = dict(by_level[cap_key])
+    row_dict["Level"] = cap_key
+    return pd.Series(row_dict)
+
+  # Restrict search to rows belonging to `asc_tier` so boundary ties don't leak into `1_0_{asc_tier+1}`
+  tier_df = sorted_df[
+      sorted_df["Level"].str.endswith(f"_{asc_tier}")
+  ].reset_index(drop=True)
+  if not tier_df.empty:
+    return find_reached_row(int(target_summons), tier_df)
+  return find_reached_row(int(target_summons), sorted_df)
+
