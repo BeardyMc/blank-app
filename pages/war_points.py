@@ -5,6 +5,7 @@ from summon_maths import (
     compute_mount_pillar,
     compute_player_summary,
     compute_skill_pillar,
+    compute_hammer_pillar, 
     load_summon_tables,
 )
 
@@ -23,6 +24,15 @@ if players_df is None:
 if players_df is None or players_df.empty:
   st.info("No player resource data available yet.")
   st.stop()
+
+hammer_df = compute_hammer_pillar(players_df)
+
+total_hammers = (
+    int(hammer_df["hammers"].sum()) if not hammer_df.empty else 0
+)
+total_hammer_points = (
+    float(hammer_df["hammer_points"].sum()) if not hammer_df.empty else 0.0
+)
 
 summary_df = compute_player_summary(players_df, summon_tables)
 skill_df, skill_map = summon_tables["skill"]
@@ -43,6 +53,8 @@ total_mount_ascend_pts = summary_df["Ascending mounts points"].sum()
 total_mount_ascend_players = len(mount_ascend_df)
 
 m1, m2 = st.columns(2, wrap=False)
+m_ham_1.metric("Total Hammers", f"{total_hammers:,}")
+m_ham_2.metric("Hammer Points", f"{total_hammer_points:,.2f}")
 m1.metric("Skill Pts (No Ascend)", f"{total_skill_no_asc:,.0f}")
 m2.metric("Skill Pts (If Ascend)", f"{total_skill_if_asc:,.0f}")
 m1.metric("Egg Merger Pts", f"{total_egg_no_asc:,.0f}")
@@ -51,6 +63,16 @@ m1.metric("Mount Summon Pts (No Ascend)", f"{total_mount_summon_no_asc:,.0f}")
 m1.metric("Mount Merge Pts (No Ascend)", f"{total_mount_merge_no_asc:,.0f}")
 m2.metric("Ascending Mounts Points", f"{total_mount_ascend_pts:,.0f}")
 m2.metric("Players Able to Ascend Mounts",f"{total_mount_ascend_players}") 
+
+with st.expander("Hammers", expanded=False):
+  if hammer_df.empty:
+    st.info("No player hammer data available yet.")
+  else:
+    st.dataframe(
+        hammer_df.sort_values("hammer_points", ascending=False),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 with st.expander("Skills", expanded=False):
   st.subheader("Skill Points Summary")
