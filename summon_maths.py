@@ -18,37 +18,7 @@ RARITY_COLS = [
     "Eternal",
 ]
 
-SUMMARY_COLS = [
-    "player_name",
-    "Skill ticket points without ascending",
-    "Skill ticket points if ascend",
-    "Egg Points from mergers",
-    "Ascend pet tier",
-    "Mount summon points without ascending",
-    "Mount merge points without ascending",
-    "Ascending mounts points",
-    "Mount mergers if ascending",
-]
 
-SKILL_POINTS_PER_SUMMON = 225.0
-SKILL_SUMMONS_PER_BATCH = 5
-MAX_SKILL_EFFICIENCY_COST = 140.0
-SKILL_SAFE_LEVEL = 36
-SKILL_ASCENSION_CAP_LEVEL = 100
-
-EGG_SUMMON_COST = 100.0
-EGG_POINTS_PER_MERGE = 2250.0
-EGG_SKIP_ASCENSION_SUMMONS = 1935.0
-MAX_EGG_EXTRA_CHANCE = 50.0
-EGG_SAFE_TARGET_LVL = 38
-
-MOUNT_BASE_COST = 50.0
-MOUNT_POINTS_PER_UNIT = 1080.0
-MOUNT_SKIP_TIER_MOUNTS = 1980.0
-MOUNT_SKIP_TIER_MERGES = 1979.0
-MAX_MOUNT_EXTRA_CHANCE = 50.0
-MAX_MOUNT_COST_REDUCTION = 30.0
-MOUNT_SAFE_TARGET_LVL = 48
 
 HAMMER_POINTS_BY_FORGE_LVL: dict[int, float] = {
     1: 2.0,
@@ -257,6 +227,14 @@ def _parse_ascension(lvl_str: str) -> int:
   return 0
 
 
+
+SKILL_POINTS_PER_SUMMON = 225.0
+SKILL_SUMMONS_PER_BATCH = 5
+MAX_SKILL_EFFICIENCY_COST = 140.0
+SKILL_SAFE_LEVEL = 36
+SKILL_ASCENSION_CAP_LEVEL = 100
+
+
 def skill_point_simulator(
     players_df: pd.DataFrame,
     skill_df: pd.DataFrame | None = None,
@@ -415,6 +393,174 @@ def skill_point_simulator(
 
 
 
+EGG_SUMMON_COST = 100
+EGG_POINTS_PER_MERGE = 2250.0
+EGG_SAFE_LEVEL = 38
+EGG_ASCENSION_CAP_LEVEL = 100
+MAX_EGG_EXTRA_CHANCE = 50.0
+
+
+def _egg_tier_cap_total(
+    active_asc: int,
+    max_asc_in_csv: int,
+    egg_map: dict[str, dict],
+) -> int | None:
+  """Returns 'Total required' for 100_0_{active_asc}, or 150_0_{active_asc} at top ascension."""
+  cap_lvl = EGG_ASCENSION_CAP_LEVEL if active_asc < max_asc_in_csv else 150
+  row = egg_map.get(f"{cap_lvl}_0_{active_asc}")
+  if row is not None:
+    return int(row["Total required"])
+  fallback = egg_map.get(f"{EGG_ASCENSION_CAP_LEVEL}_0_{active_asc}")
+  return int(fallback["Total required"]) if fallback is not None else None
+
+
+def egg_point_simulator(
+    players_df: pd.DataFrame,
+    egg_df: pd.DataFrame,
+    egg_map: dict[str, dict],
+) -> pd.DataFrame:
+  """Simulates egg summons, mergers, and multi-tier ascensions per player."""
+  output_cols = [
+      "Player",
+      "max_points_without_ascending",
+      "should_ascend",
+      "points_from_ascending",
+      "ascensions_gained",
+      "leftover_eggshells",
+      "tier_reached",
+      "max_tier",
+      "max_tier_pct",
+      "efficiency_pct",
+      "power_increase",
+  ]
+
+  if players_df is None or players_df.empty:
+    return pd.DataFrame(columns=output_cols)
+
+  max_asc_in_csv = max(
+      (_parse_ascension(lvl) for lvl in egg_map.keys()),
+      default=3,
+  )
+
+  results: list[dict] = []
+
+  for _, player in players_df.iterrows():
+    name = str(player.get("player_name") or "Unknown").strip()
+    raw_lvl = str(player.get("egg_summon_lvl") or "1_0_0").strip()
+    _, _, cur_asc = _parse_level_parts(raw_lvl)
+    current_cum, _ = parse_current_summons(raw_lvl, egg_map)
+
+    current_mergers = max(
+        0,
+        int(pd.to_numeric(player.get("pets_to_merge", 0), errors="coerce") or 0),
+    )
+    leftover_resource = max(
+        0,
+        int(pd.to_numeric(player.get("Eggshells", 0), errors="coerce") or 0),
+    )
+    raw_extra = float(
+        pd.to_numeric(player.get("egg_summon_chance", 0), errors="coerce") or 0.0
+    )
+    extra_chance_pct = max(0.0, min(MAX_EGG_EXTRA_CHANCE, raw_extra))
+    extra_chance_mult = 1.0 + (extra_chance_pct / 100.0)
+
+    efficiency_pct = round(
+        ((100.0 + extra_chance_pct) / (100.0 + MAX_EGG_EXTRA_CHANCE)) * 100.0,
+        2,
+    )
+
+    if cur_asc >= max_asc_in_csv:
+      batches_spent = leftover_resource // EGG_SUMMON_COST
+      possible_summons = math.floor(extra_chance_mult * batches_spent)
+      points_without_ascending = current_mergers * EGG_POINTS_PER_MERGE
+      should_ascend = False
+      ascensions = 0
+      points_from_ascending = 0.0
+      leftover_resource = leftover_resource - (batches_spent * EGG_SUMMON_COST)
+      final_cum = current_cum + possible_summons
+
+    else:
+      simulate_summons = current_cum
+      should_ascend = False
+      ascensions = 0
+      points: list[float] = [current_mergers * EGG_POINTS_PER_MERGE]
+      active_asc = cur_asc
+
+      while leftover_resource >= EGG_SUMMON_COST:
+        cap_this_tier = _egg_tier_cap_total(
+            active_asc, max_asc_in_csv, egg_map
+        )
+        if cap_this_tier is None:
+          break
+
+        summons_to_cap = max(0, cap_this_tier - simulate_summons)
+        batches_needed = (
+            0
+            if summons_to_cap == 0
+            else math.ceil(summons_to_cap / extra_chance_mult)
+        )
+        available_batches = leftover_resource // EGG_SUMMON_COST
+
+        if available_batches >= batches_needed:
+          eggs_gained = math.floor(batches_needed * extra_chance_mult)
+          current_mergers += eggs_gained
+          # Clamp at tier cap so bonus eggs don't spill into next ascension
+          simulate_summons = cap_this_tier
+          leftover_resource -= batches_needed * EGG_SUMMON_COST
+
+          if active_asc >= max_asc_in_csv:
+            break
+
+          next_asc = active_asc + 1
+          safe_next_row = egg_map.get(f"{EGG_SAFE_LEVEL}_0_{next_asc}")
+          if safe_next_row is None:
+            break
+
+          safe_next_cum = int(safe_next_row["Total required"])
+          rem_batches = leftover_resource // EGG_SUMMON_COST
+          max_extra_summons = math.floor(extra_chance_mult * rem_batches)
+
+          if (simulate_summons + max_extra_summons) < safe_next_cum:
+            break
+
+          ascensions += 1
+          merge_pts = max(0, current_mergers - 1) * EGG_POINTS_PER_MERGE
+          points.append(merge_pts)
+          current_mergers = 0
+          active_asc = next_asc
+
+        else:
+          eggs_gained = math.floor(extra_chance_mult * available_batches)
+          current_mergers += eggs_gained
+          simulate_summons += eggs_gained
+          leftover_resource %= EGG_SUMMON_COST
+          break
+
+      points_without_ascending = points[0]
+      points_from_ascending = float(sum(points[1:]))
+      final_cum = simulate_summons
+      should_ascend = ascensions > 0
+
+    final_row = find_reached_row(final_cum, egg_df)
+    final_tier = format_display_level(str(final_row["Level"]))
+    max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
+
+    results.append({
+        "Player": name,
+        "max_points_without_ascending": points_without_ascending,
+        "should_ascend": should_ascend,
+        "points_from_ascending": points_from_ascending,
+        "ascensions_gained": ascensions,
+        "leftover_eggshells": leftover_resource,
+        "tier_reached": final_tier,
+        "max_tier": max_tier_name,
+        "max_tier_pct": round(max_tier_pct, 2),
+        "efficiency_pct": efficiency_pct,
+        "power_increase": 0.0,
+    })
+
+  return pd.DataFrame(results, columns=output_cols)
+
 
 
 
@@ -447,3 +593,15 @@ def _resolve_capped_row(
     return find_reached_row(int(target_summons), tier_df)
   return find_reached_row(int(target_summons), sorted_df)
 
+
+
+MOUNT_BASE_COST = 50.0
+MOUNT_POINTS_PER_UNIT = 1080.0
+MOUNT_SKIP_TIER_MOUNTS = 1980.0
+MOUNT_SKIP_TIER_MERGES = 1979.0
+MAX_MOUNT_EXTRA_CHANCE = 50.0
+MAX_MOUNT_COST_REDUCTION = 30.0
+MOUNT_SAFE_TARGET_LVL = 48
+
+
+ 
