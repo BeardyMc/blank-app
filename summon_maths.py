@@ -880,7 +880,7 @@ def mount_point_simulator(
         "tier_reached": final_tier,
         "max_tier": max_tier_name,
         "max_tier_pct": round(max_tier_pct, 2),
-        "efficiency_pct": efficiency_pct
+        "efficiency_pct": efficiency_pct,
         "power_increase": 0.0,
     })
 
