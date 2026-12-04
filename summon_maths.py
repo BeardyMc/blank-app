@@ -246,6 +246,30 @@ def _parse_ascension(lvl_str: str) -> int:
   return 0
 
 
+def _resolve_capped_row(
+    target_summons: float,
+    asc_tier: int,
+    sorted_df: pd.DataFrame,
+    by_level: dict[str, dict],
+) -> pd.Series:
+  """Resolves the CSV row for `target_summons`, preferring `100_0_{asc_tier}` when at a tier cap."""
+  cap_key = f"100_0_{asc_tier}"
+  if cap_key in by_level and float(by_level[cap_key]["Total required"]) == float(
+      target_summons
+  ):
+    row_dict = dict(by_level[cap_key])
+    row_dict["Level"] = cap_key
+    return pd.Series(row_dict)
+
+  # Restrict search to rows belonging to `asc_tier` so boundary ties don't leak into `1_0_{asc_tier+1}`
+  tier_df = sorted_df[
+      sorted_df["Level"].str.endswith(f"_{asc_tier}")
+  ].reset_index(drop=True)
+  if not tier_df.empty:
+    return find_reached_row(int(target_summons), tier_df)
+  return find_reached_row(int(target_summons), sorted_df)
+
+
 
 SKILL_POINTS_PER_SUMMON = 225.0
 SKILL_SUMMONS_PER_BATCH = 5
@@ -390,7 +414,9 @@ def skill_point_simulator(
       points_from_ascending = float(sum(points[1:]))
       final_cum = simulate_summons
 
-    final_row = find_reached_row(final_cum, skill_df)
+    final_asc = cur_asc if cur_asc >= max_asc_in_csv else active_asc
+    final_row = _resolve_capped_row(final_cum, final_asc, skill_df, skill_map)
+
     final_tier = format_display_level(str(final_row["Level"]))
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
 
@@ -560,7 +586,9 @@ def egg_point_simulator(
       final_cum = simulate_summons
       should_ascend = ascensions > 0
 
-    final_row = find_reached_row(final_cum, egg_df)
+    final_asc = cur_asc if cur_asc >= max_asc_in_csv else active_asc
+    final_row = _resolve_capped_row(final_cum, final_asc, egg_df, egg_map)
+
     final_tier = format_display_level(str(final_row["Level"]))
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
 
@@ -579,38 +607,6 @@ def egg_point_simulator(
     })
 
   return pd.DataFrame(results, columns=output_cols)
-
-
-
-
-
-
-
-
-
- #### old, keeping in case problem later. 
-def _resolve_capped_row(
-    target_summons: float,
-    asc_tier: int,
-    sorted_df: pd.DataFrame,
-    by_level: dict[str, dict],
-) -> pd.Series:
-  """Resolves the CSV row for `target_summons`, preferring `100_0_{asc_tier}` when at a tier cap."""
-  cap_key = f"100_0_{asc_tier}"
-  if cap_key in by_level and float(by_level[cap_key]["Total required"]) == float(
-      target_summons
-  ):
-    row_dict = dict(by_level[cap_key])
-    row_dict["Level"] = cap_key
-    return pd.Series(row_dict)
-
-  # Restrict search to rows belonging to `asc_tier` so boundary ties don't leak into `1_0_{asc_tier+1}`
-  tier_df = sorted_df[
-      sorted_df["Level"].str.endswith(f"_{asc_tier}")
-  ].reset_index(drop=True)
-  if not tier_df.empty:
-    return find_reached_row(int(target_summons), tier_df)
-  return find_reached_row(int(target_summons), sorted_df)
 
 
 
@@ -864,7 +860,9 @@ def mount_point_simulator(
       final_cum = simulate_summons
       should_ascend = ascensions > 0
 
-    final_row = find_reached_row(final_cum, mount_df)
+    final_asc = cur_asc if cur_asc >= max_asc_in_csv else active_asc
+    final_row = _resolve_capped_row(final_cum, final_asc, mount_df, mount_map)
+
     final_tier = format_display_level(str(final_row["Level"]))
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
 
