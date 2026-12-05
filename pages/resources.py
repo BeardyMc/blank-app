@@ -205,7 +205,7 @@ with st.form("clan_resources_form"):
       required=True,
       wrap=True,
   ) 
-  st.write("What type of pet is it?" 
+  st.write("What type of pet is it?") 
   pet_skew = st.st.segmented_control(
       "Pet type:", 
       ["Damage", "Balanced", "Health"],
