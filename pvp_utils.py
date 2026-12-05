@@ -24,6 +24,7 @@ RESOURCE_COLUMNS = [
     "egg_summon_chance",
     "egg_summon_lvl",
     "pet_tier",
+    "pet_skew",
     "pet_lvl",
     "pet_dmg",
     "pet_health",
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS player_resources (
     egg_summon_chance INTEGER NOT NULL DEFAULT 0,
     egg_summon_lvl TEXT NOT NULL DEFAULT '1_0_0',
     pet_tier TEXT NOT NULL DEFAULT 'Legendary',
+    pet_skew TEXT NOT NULL DEFAULT 'Balanced',
     pet_lvl INTEGER NOT NULL DEFAULT 1,
     pet_dmg REAL NOT NULL DEFAULT 0.0,
     pet_health REAL NOT NULL DEFAULT 0.0,
@@ -1213,6 +1215,7 @@ def upsert_player_resources(data: dict) -> bool:
       int(data.get("egg_summon_chance", 0)),
       str(data.get("egg_summon_lvl", "1_0_0")),
       str(data.get("pet_tier", "Legendary")),
+      str(data.get("pet_skew", "Balanced")), 
       int(data.get("pet_lvl", 1)),
       float(data.get("pet_dmg", 0.0)),
       float(data.get("pet_health", 0.0)),
@@ -1242,6 +1245,7 @@ def upsert_player_resources(data: dict) -> bool:
           egg_summon_chance,
           egg_summon_lvl,
           pet_tier,
+          pet_skew, 
           pet_lvl,
           pet_dmg,
           pet_health,
@@ -1256,7 +1260,7 @@ def upsert_player_resources(data: dict) -> bool:
           mount_health,
           updated_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   """
   def _op(conn):
     conn.execute(insert_sql, params)
