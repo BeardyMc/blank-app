@@ -508,7 +508,10 @@ def compute_pet_power_increase(
     pet_damage_table: dict[int, dict[str, float]],
 ) -> float:
   """Computes % total power increase from upgrading the player's 3 pets."""
-  user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
+if player.get("player_name" ) == "InDiBiggin":
+  print(player)
+    
+user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
   if user_pwr <= 0.0 or not pet_damage_table:
     return 0.0
 
