@@ -205,6 +205,15 @@ with st.form("clan_resources_form"):
       required=True,
       wrap=True,
   ) 
+  st.write("What type of pet is it?" 
+  pet_skew = st.st.segmented_control(
+      "Pet type:", 
+      ["Damage", "Balanced", "Health"],
+      default=existing.get("pet_skew", "Balanced"), 
+      selection_mode="single", 
+      required=True,
+      wrap=True,
+  ) 
   p1, p2, p3 = st.columns(3, wrap=False)
   with p1:
     pet_lvl = st.number_input("Pet level", min_value=1, step=1, max_value=100, value=existing.get("pet_lvl", 1))
@@ -337,6 +346,7 @@ with st.form("clan_resources_form"):
           "egg_summon_chance": egg_summon_chance,
           "pets_to_merge": pets_to_merge,
           "pet_tier": pet_tier,
+          "pet_skew": pet_skew, 
           "pet_lvl": pet_lvl,
           "pet_dmg": parsed_pet_dmg,
           "pet_health": parsed_pet_health,
