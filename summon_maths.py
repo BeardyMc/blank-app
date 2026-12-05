@@ -511,7 +511,7 @@ def compute_pet_power_increase(
   if player.get("player_name") == "InDiBiggin":
     print(player, flush=True)
     
-user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
+  user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
   if user_pwr <= 0.0 or not pet_damage_table:
     return 0.0
 
