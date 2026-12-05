@@ -445,6 +445,46 @@ EGG_SAFE_LEVEL = 38
 EGG_ASCENSION_CAP_LEVEL = 100
 MAX_EGG_EXTRA_CHANCE = 50.0
 
+PET_DAMAGE_CSV = DATA_DIR / "pet_damage_by_level.csv"
+PET_ASCENSION_MULT = 50.0
+NUM_PETS = 3
+PET_HEALTH_TO_DAMAGE_RATIO = 8.0
+
+RARITY_RANK: dict[str, int] = {
+    name: idx for idx, name in enumerate(RARITY_COLS)
+}
+
+@st.cache_data
+def load_pet_damage_table(
+    csv_path: Path = PET_DAMAGE_CSV,
+) -> dict[int, dict[str, float]]:
+  """Loads pet_damage_by_level.csv into {level: {rarity: base_damage}}."""
+  df = pd.read_csv(csv_path)
+  df["Level"] = pd.to_numeric(df["Level"], errors="coerce")
+  df = df.dropna(subset=["Level"]).copy()
+  df["Level"] = df["Level"].astype(int)
+
+  table: dict[int, dict[str, float]] = {}
+  for _, row in df.iterrows():
+    lvl = int(row["Level"])
+    lvl_map: dict[str, float] = {}
+    for col in RARITY_COLS:
+      if col in df.columns:
+        lvl_map[col] = float(
+            pd.to_numeric(row[col], errors="coerce") or 0.0
+        )
+    table[lvl] = lvl_map
+  return table
+
+
+def _pet_tier_rank(
+    tier_name: str, asc_stars: int
+) -> tuple[int, int]:
+  """Ranks (asc_stars, rarity_idx) so higher stars outrank lower stars (e.g. Mythic 1* < Legendary 2*)."""
+  rarity_idx = RARITY_RANK.get(str(tier_name or "").strip(), 0)
+  return (max(0, int(asc_stars)), rarity_idx)
+
+
 
 def _egg_tier_cap_total(
     active_asc: int,
@@ -458,6 +498,78 @@ def _egg_tier_cap_total(
     return int(row["Total required"])
   fallback = egg_map.get(f"{EGG_ASCENSION_CAP_LEVEL}_0_{active_asc}")
   return int(fallback["Total required"]) if fallback is not None else None
+
+
+def compute_pet_power_increase(
+    player: pd.Series | dict,
+    ascensions_gained: int,
+    target_tier: str,
+    target_asc: int,
+    pet_damage_table: dict[int, dict[str, float]],
+) -> float:
+  """Computes % total power increase from upgrading the player's 3 pets."""
+  user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
+  if user_pwr <= 0.0 or not pet_damage_table:
+    return 0.0
+
+  sample_pet_tier = str(player.get("pet_tier") or "Common").strip()
+  sample_pet_asc = _parse_ascension(str(player.get("egg_summon_lvl") or "1_0_0"))
+
+  # Only calculate gain if the projected (target_asc, target_tier) outranks current (sample_pet_asc, sample_pet_tier)
+  if _pet_tier_rank(target_tier, target_asc) <= _pet_tier_rank(
+      sample_pet_tier, sample_pet_asc
+  ):
+    return 0.0
+
+  sample_pet_lvl = max(
+      1, min(100, int(pd.to_numeric(player.get("pet_lvl", 1), errors="coerce") or 1))
+  )
+  raw_dmg = float(pd.to_numeric(player.get("pet_dmg", 0.0), errors="coerce") or 0.0)
+  raw_hp = float(pd.to_numeric(player.get("pet_health", 0.0), errors="coerce") or 0.0)
+  sample_pet_skew = str(player.get("pet_skew") or "Balanced").strip()
+
+  # Current pet power before skew normalization
+  sample_pet_pwr = 24.0 * raw_dmg + 3.0 * raw_hp
+
+  # Shift to balanced typing for CSV lookup
+  norm_dmg = raw_dmg
+  norm_hp = raw_hp
+  if sample_pet_skew == "Damage":
+    norm_dmg = raw_dmg / 1.5
+    norm_hp = raw_hp * 2.0
+  elif sample_pet_skew == "Health":
+    norm_dmg = raw_dmg * 2.0
+    norm_hp = raw_hp / 1.5
+
+  lvl_row = pet_damage_table.get(sample_pet_lvl)
+  lvl1_row = pet_damage_table.get(1)
+  if not lvl_row or not lvl1_row:
+    return 0.0
+
+  lookup_ref_damage = float(lvl_row.get(sample_pet_tier, 0.0))
+  lookup_ref_health = lookup_ref_damage * PET_HEALTH_TO_DAMAGE_RATIO
+  if lookup_ref_damage <= 0.0 or lookup_ref_health <= 0.0:
+    return 0.0
+
+  user_dmg_multi = norm_dmg / lookup_ref_damage
+  user_hp_multi = norm_hp / lookup_ref_health
+
+  max_dmg_ref = float(lvl1_row.get(target_tier, 0.0))
+  if max_dmg_ref <= 0.0:
+    return 0.0
+  max_hp_ref = max_dmg_ref * PET_HEALTH_TO_DAMAGE_RATIO
+
+  asc_mult = PET_ASCENSION_MULT ** max(0, int(ascensions_gained))
+  max_dmg_real = max_dmg_ref * user_dmg_multi * asc_mult
+  max_hp_real = max_hp_ref * user_hp_multi * asc_mult
+  max_new_pet_pwr = 24.0 * max_dmg_real + 3.0 * max_hp_real
+
+  power_increase = (
+      100.0
+      * (NUM_PETS * max_new_pet_pwr - NUM_PETS * sample_pet_pwr)
+      / user_pwr
+  )
+  return round(power_increase, 2)
 
 
 def egg_point_simulator(
@@ -487,6 +599,8 @@ def egg_point_simulator(
       (_parse_ascension(lvl) for lvl in egg_map.keys()),
       default=3,
   )
+
+  pet_damage_table = load_pet_damage_table()
 
   results: list[dict] = []
 
@@ -604,7 +718,13 @@ def egg_point_simulator(
         "max_tier": max_tier_name,
         "max_tier_pct": round(max_tier_pct, 2),
         "efficiency_pct": efficiency_pct,
-        "power_increase": 0.0,
+        "power_increase": compute_pet_power_increase(
+            player=player,
+            ascensions_gained=ascensions,
+            target_tier=max_tier_name,
+            target_asc=final_asc,
+            pet_damage_table=pet_damage_table,
+        ), 
     })
 
   return pd.DataFrame(results, columns=output_cols)
