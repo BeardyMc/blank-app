@@ -213,6 +213,7 @@ with st.form("clan_resources_form"):
       selection_mode="single", 
       required=True,
       wrap=True,
+      label_visibility="collapsed",
   ) 
   p1, p2, p3 = st.columns(3, wrap=False)
   with p1:
