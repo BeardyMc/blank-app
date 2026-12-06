@@ -500,45 +500,86 @@ def _egg_tier_cap_total(
   return int(fallback["Total required"]) if fallback is not None else None
 
 
-def compute_pet_power_increase(
+RAW_POWER_UNITS: list[tuple[float, str]] = [
+    (1e15, "q"),
+    (1e12, "t"),
+    (1e9, "b"),
+    (1e6, "m"),
+    (1e3, "k"),
+]
+
+
+def format_raw_power_3sf(value: float) -> str:
+  """Formats raw power values (in full numeric units) to 3 sig figs with k/m/b/t/q."""
+  try:
+    num = float(value)
+  except (TypeError, ValueError):
+    return "0"
+  if math.isnan(num) or math.isinf(num) or num == 0.0:
+    return "0"
+
+  sign = "-" if num < 0 else ""
+  abs_val = abs(num)
+
+  for threshold, suffix in RAW_POWER_UNITS:
+    if abs_val >= threshold:
+      scaled = abs_val / threshold
+      sf_scaled = round(scaled, 3 - 1 - math.floor(math.log10(scaled)))
+      if sf_scaled >= 1000.0:
+        idx = RAW_POWER_UNITS.index((threshold, suffix))
+        if idx > 0:
+          threshold, suffix = RAW_POWER_UNITS[idx - 1]
+          sf_scaled = round(
+              abs_val / threshold,
+              3 - 1 - math.floor(math.log10(abs_val / threshold)),
+          )
+      return f"{sign}{sf_scaled:.3g}{suffix}"
+
+  return f"{sign}{abs_val:.3g}"
+
+
+def compute_pet_power_gains(
     player: pd.Series | dict,
     ascensions_gained: int,
     target_tier: str,
     target_asc: int,
     pet_damage_table: dict[int, dict[str, float]],
-) -> float:
-  """Computes % total power increase from upgrading the player's 3 pets."""
-  if player.get("player_name") == "InDiBiggin":
-    print(player, flush=True)
-
-  user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
-  if user_pwr <= 0.0 or not pet_damage_table:
-    if player.get("player_name") == "InDiBiggin":
-      print("debug, 0 from user_pwr or not pet_damage_table", flush=True) 
-    return 0.0
+) -> tuple[str, float, float]:
+  """Returns (formatted_raw_gain, power_gain_pct, raw_gain_numeric) for the player's 3 pets."""
+  user_pwr = float(
+      pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0
+  )
+  asc_gained = max(0, int(ascensions_gained))
+  if user_pwr <= 0.0 or not pet_damage_table or asc_gained <= 0:
+    return "0", 0.0, 0.0
 
   sample_pet_tier = str(player.get("pet_tier") or "Common").strip()
-  sample_pet_asc = _parse_ascension(str(player.get("egg_summon_lvl") or "1_0_0"))
+  sample_pet_asc = _parse_ascension(
+      str(player.get("egg_summon_lvl") or "1_0_0")
+  )
 
-  # Only calculate gain if the projected (target_asc, target_tier) outranks current (sample_pet_asc, sample_pet_tier)
   if _pet_tier_rank(target_tier, target_asc) <= _pet_tier_rank(
       sample_pet_tier, sample_pet_asc
   ):
-    if str(player.get("player_name") or "").strip() == "InDiBiggin":
-      print("DEBUG, target<sample", flush=True)
-    return 0.0
+    return "0", 0.0, 0.0
 
   sample_pet_lvl = max(
-      1, min(100, int(pd.to_numeric(player.get("pet_lvl", 1), errors="coerce") or 1))
+      1,
+      min(
+          100,
+          int(pd.to_numeric(player.get("pet_lvl", 1), errors="coerce") or 1),
+      ),
   )
-  raw_dmg = float(pd.to_numeric(player.get("pet_dmg", 0.0), errors="coerce") or 0.0)
-  raw_hp = float(pd.to_numeric(player.get("pet_health", 0.0), errors="coerce") or 0.0)
+  raw_dmg = float(
+      pd.to_numeric(player.get("pet_dmg", 0.0), errors="coerce") or 0.0
+  )
+  raw_hp = float(
+      pd.to_numeric(player.get("pet_health", 0.0), errors="coerce") or 0.0
+  )
   sample_pet_skew = str(player.get("pet_skew") or "Balanced").strip()
 
-  # Current pet power before skew normalization
   sample_pet_pwr = 24.0 * raw_dmg + 3.0 * raw_hp
 
-  # Shift to balanced typing for CSV lookup
   norm_dmg = raw_dmg
   norm_hp = raw_hp
   if sample_pet_skew == "Damage":
@@ -551,50 +592,29 @@ def compute_pet_power_increase(
   lvl_row = pet_damage_table.get(sample_pet_lvl)
   lvl1_row = pet_damage_table.get(1)
   if not lvl_row or not lvl1_row:
-    if str(player.get("player_name") or "").strip() == "InDiBiggin":
-      print("DEBUG, not lvl_row", flush=True)
-    return 0.0
+    return "0", 0.0, 0.0
 
   lookup_ref_damage = float(lvl_row.get(sample_pet_tier, 0.0))
   lookup_ref_health = lookup_ref_damage * PET_HEALTH_TO_DAMAGE_RATIO
   if lookup_ref_damage <= 0.0 or lookup_ref_health <= 0.0:
-    if str(player.get("player_name") or "").strip() == "InDiBiggin":
-      print("DEBUG, lookup_ref_damage<=0", flush=True)
-    return 0.0
+    return "0", 0.0, 0.0
 
   user_dmg_multi = norm_dmg / lookup_ref_damage
   user_hp_multi = norm_hp / lookup_ref_health
 
   max_dmg_ref = float(lvl1_row.get(target_tier, 0.0))
-
-  if str(player.get("player_name") or "").strip() == "InDiBiggin":
-    print("DEBUG pet_pwr:", {
-      "table_empty": not bool(pet_damage_table),
-      "has_lvl1": 1 in (pet_damage_table or {}),
-      "has_sample_lvl": sample_pet_lvl in (pet_damage_table or {}),
-      "lookup_ref_damage": (pet_damage_table or {}).get(sample_pet_lvl, {}).get(sample_pet_tier),
-      "max_dmg_ref": (pet_damage_table or {}).get(1, {}).get(target_tier),
-      "target_tier": target_tier,
-      "sample_pet_tier": sample_pet_tier,
-    }, flush=True)
-
   if max_dmg_ref <= 0.0:
-    if str(player.get("player_name") or "").strip() == "InDiBiggin":
-      print("DEBUG, max_dmg_ref <= 0.0", flush=True)
-    return 0.0
+    return "0", 0.0, 0.0
   max_hp_ref = max_dmg_ref * PET_HEALTH_TO_DAMAGE_RATIO
 
-  asc_mult = PET_ASCENSION_MULT ** max(0, int(ascensions_gained))
+  asc_mult = PET_ASCENSION_MULT**asc_gained
   max_dmg_real = max_dmg_ref * user_dmg_multi * asc_mult
   max_hp_real = max_hp_ref * user_hp_multi * asc_mult
   max_new_pet_pwr = 24.0 * max_dmg_real + 3.0 * max_hp_real
 
-  power_increase = (
-      100.0
-      * (NUM_PETS * max_new_pet_pwr - NUM_PETS * sample_pet_pwr)
-      / user_pwr
-  )
-  return round(power_increase, 2)
+  raw_gain = NUM_PETS * max_new_pet_pwr - NUM_PETS * sample_pet_pwr
+  pct_gain = round(100.0 * raw_gain / user_pwr, 2)
+  return format_raw_power_3sf(raw_gain), pct_gain, raw_gain
 
 
 def egg_point_simulator(
@@ -614,7 +634,8 @@ def egg_point_simulator(
       "max_tier",
       "max_tier_pct",
       "efficiency_pct",
-      "power_increase",
+      "raw_power_gain",
+      "power_increase_pct", 
   ]
 
   if players_df is None or players_df.empty:
@@ -732,24 +753,14 @@ def egg_point_simulator(
     final_tier = format_display_level(str(final_row["Level"]))
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
 
-    if name == "InDiBiggin":
-      print("DEBUG InDiBiggin:", {
-        "cur_asc": cur_asc,
-        "active_asc": active_asc,
-        "final_asc": final_asc,
-        "ascensions_gained": ascensions,
-        "final_cum": final_cum,
-        "final_row_level": final_row.get("Level") if final_row is not None else None,
-        "max_tier_name": max_tier_name,
-        "player_pet_tier": player.get("pet_tier"),
-        "player_pet_lvl": player.get("pet_lvl"),
-        "player_pet_skew": player.get("pet_skew"),
-        "player_pet_dmg": player.get("pet_dmg"),
-        "player_pet_health": player.get("pet_health"),
-        "player_power_val": player.get("power_val"),
-      })
- 
-    
+    raw_power_gain_str, power_increase_pct, _ = compute_pet_power_gains(
+        player=player,
+        ascensions_gained=ascensions,
+        target_tier=max_tier_name,
+        target_asc=final_asc,
+        pet_damage_table=pet_damage_table,
+    )
+
     results.append({
         "Player": name,
         "max_points_without_ascending": points_without_ascending,
@@ -761,13 +772,8 @@ def egg_point_simulator(
         "max_tier": max_tier_name,
         "max_tier_pct": round(max_tier_pct, 2),
         "efficiency_pct": efficiency_pct,
-        "power_increase": compute_pet_power_increase(
-            player=player,
-            ascensions_gained=ascensions,
-            target_tier=max_tier_name,
-            target_asc=final_asc,
-            pet_damage_table=pet_damage_table,
-        ), 
+        "raw_power_gain": raw_power_gain_str,
+        "power_increase_pct": power_increase_pct,
     })
 
   return pd.DataFrame(results, columns=output_cols)
