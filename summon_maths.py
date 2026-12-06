@@ -510,20 +510,11 @@ def compute_pet_power_increase(
   """Computes % total power increase from upgrading the player's 3 pets."""
   if player.get("player_name") == "InDiBiggin":
     print(player, flush=True)
-    
-  if str(player.get("player_name") or "").strip() == "InDiBiggin":
-    print("DEBUG pet_pwr:", {
-      "table_empty": not bool(pet_damage_table),
-      "has_lvl1": 1 in (pet_damage_table or {}),
-      "has_sample_lvl": sample_pet_lvl in (pet_damage_table or {}),
-      "lookup_ref_damage": (pet_damage_table or {}).get(sample_pet_lvl, {}).get(sample_pet_tier),
-      "max_dmg_ref": (pet_damage_table or {}).get(1, {}).get(target_tier),
-      "target_tier": target_tier,
-      "sample_pet_tier": sample_pet_tier,
-    }, flush=True)
 
   user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
   if user_pwr <= 0.0 or not pet_damage_table:
+    if player.get("player_name") == "InDiBiggin":
+      print("debug, 0 from user_pwr or not pet_damage_table", flush=True) 
     return 0.0
 
   sample_pet_tier = str(player.get("pet_tier") or "Common").strip()
@@ -533,6 +524,8 @@ def compute_pet_power_increase(
   if _pet_tier_rank(target_tier, target_asc) <= _pet_tier_rank(
       sample_pet_tier, sample_pet_asc
   ):
+    if str(player.get("player_name") or "").strip() == "InDiBiggin":
+      print("DEBUG, target<sample", flush=True)
     return 0.0
 
   sample_pet_lvl = max(
@@ -558,18 +551,36 @@ def compute_pet_power_increase(
   lvl_row = pet_damage_table.get(sample_pet_lvl)
   lvl1_row = pet_damage_table.get(1)
   if not lvl_row or not lvl1_row:
+    if str(player.get("player_name") or "").strip() == "InDiBiggin":
+      print("DEBUG, not lvl_row", flush=True)
     return 0.0
 
   lookup_ref_damage = float(lvl_row.get(sample_pet_tier, 0.0))
   lookup_ref_health = lookup_ref_damage * PET_HEALTH_TO_DAMAGE_RATIO
   if lookup_ref_damage <= 0.0 or lookup_ref_health <= 0.0:
+    if str(player.get("player_name") or "").strip() == "InDiBiggin":
+      print("DEBUG, lookup_ref_damage<=0", flush=True)
     return 0.0
 
   user_dmg_multi = norm_dmg / lookup_ref_damage
   user_hp_multi = norm_hp / lookup_ref_health
 
   max_dmg_ref = float(lvl1_row.get(target_tier, 0.0))
+
+  if str(player.get("player_name") or "").strip() == "InDiBiggin":
+    print("DEBUG pet_pwr:", {
+      "table_empty": not bool(pet_damage_table),
+      "has_lvl1": 1 in (pet_damage_table or {}),
+      "has_sample_lvl": sample_pet_lvl in (pet_damage_table or {}),
+      "lookup_ref_damage": (pet_damage_table or {}).get(sample_pet_lvl, {}).get(sample_pet_tier),
+      "max_dmg_ref": (pet_damage_table or {}).get(1, {}).get(target_tier),
+      "target_tier": target_tier,
+      "sample_pet_tier": sample_pet_tier,
+    }, flush=True)
+
   if max_dmg_ref <= 0.0:
+    if str(player.get("player_name") or "").strip() == "InDiBiggin":
+      print("DEBUG, max_dmg_ref <= 0.0", flush=True)
     return 0.0
   max_hp_ref = max_dmg_ref * PET_HEALTH_TO_DAMAGE_RATIO
 
