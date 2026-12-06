@@ -512,7 +512,7 @@ def compute_pet_power_increase(
     print(player, flush=True)
     
   if str(player.get("player_name") or "").strip() == "InDiBiggin":
-  print("DEBUG pet_pwr:", {
+    print("DEBUG pet_pwr:", {
       "table_empty": not bool(pet_damage_table),
       "has_lvl1": 1 in (pet_damage_table or {}),
       "has_sample_lvl": sample_pet_lvl in (pet_damage_table or {}),
@@ -520,7 +520,7 @@ def compute_pet_power_increase(
       "max_dmg_ref": (pet_damage_table or {}).get(1, {}).get(target_tier),
       "target_tier": target_tier,
       "sample_pet_tier": sample_pet_tier,
-  }, flush=True)
+    }, flush=True)
 
   user_pwr = float(pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0)
   if user_pwr <= 0.0 or not pet_damage_table:
