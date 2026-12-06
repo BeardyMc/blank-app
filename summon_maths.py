@@ -278,6 +278,35 @@ SKILL_SAFE_LEVEL = 36
 SKILL_ASCENSION_CAP_LEVEL = 100
 
 
+def _build_skill_tier_index(max_asc: int) -> dict[tuple[int, str], int]:
+  """Maps (asc_star, rarity_name) -> sequential tier step (Heroic/Infinite/Eternal only at 3*)."""
+  index: dict[tuple[int, str], int] = {}
+  step = 0
+  for asc in range(max_asc + 1):
+    for rarity in RARITY_COLS:
+      if asc < 3 and rarity in {"Heroic", "Infinite", "Eternal"}:
+        continue
+      index[(asc, rarity)] = step
+      step += 1
+  return index
+
+
+def compute_skill_tiers_gained(
+    start_asc: int,
+    start_rarity: str,
+    end_asc: int,
+    end_rarity: str,
+    max_asc: int = 3,
+) -> int:
+  """Returns number of skill tiers gained between start and end (asc_star, rarity) states."""
+  tier_index = _build_skill_tier_index(max_asc)
+  start_key = (max(0, int(start_asc)), str(start_rarity or "Common").strip())
+  end_key = (max(0, int(end_asc)), str(end_rarity or "Common").strip())
+  if start_key not in tier_index or end_key not in tier_index:
+    return 0
+  return max(0, tier_index[end_key] - tier_index[start_key])
+
+
 def skill_point_simulator(
     players_df: pd.DataFrame,
     skill_df: pd.DataFrame | None = None,
@@ -295,7 +324,7 @@ def skill_point_simulator(
       "max_tier",
       "max_tier_pct",
       "efficiency_pct",
-      "power_increase",
+      "tier_increase",
   ]
 
   if players_df is None or players_df.empty:
@@ -310,6 +339,8 @@ def skill_point_simulator(
       default=3,
   )
 
+  skill_tier_index = _build_skill_tier_index(max_asc_in_csv)
+  
   results: list[dict] = []
 
   for _, player in players_df.iterrows():
@@ -317,6 +348,11 @@ def skill_point_simulator(
     raw_lvl = str(player.get("skill_level") or "1_0_0").strip()
     cur_asc = _parse_ascension(raw_lvl)
     current_cum, _ = parse_current_summons(raw_lvl, skill_map)
+
+    start_row = _resolve_capped_row(current_cum, cur_asc, skill_df, skill_map)
+    start_rarity, _ = _get_max_unlocked_rarity(start_row)
+    start_tier_idx = skill_tier_index.get((cur_asc, start_rarity), 0)
+
 
     leftover_resource = int(
         pd.to_numeric(player.get("skill_tickets", 0), errors="coerce") or 0
@@ -421,6 +457,11 @@ def skill_point_simulator(
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
     should_ascend = ascensions > 0
 
+    end_tier_idx = skill_tier_index.get(
+        (final_asc, max_tier_name), start_tier_idx
+    )
+    tier_increase = max(0, end_tier_idx - start_tier_idx)
+
     results.append({
         "Player": name,
         "max_points_without_ascending": points_without_ascending,
@@ -432,7 +473,7 @@ def skill_point_simulator(
         "max_tier": max_tier_name,
         "max_tier_pct": round(max_tier_pct, 2),
         "efficiency_pct": efficiency_pct,
-        "power_increase": 0.0,
+        "tier_increase": tier_increase,
     })
 
   return pd.DataFrame(results, columns=output_cols)
