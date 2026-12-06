@@ -788,6 +788,105 @@ MOUNT_ASCENSION_CAP_LEVEL = 100
 MAX_MOUNT_COST_REDUCTION = 30
 
 
+MOUNT_DAMAGE_CSV = DATA_DIR / "mount_damage_by_level.csv"
+MOUNT_ASCENSION_MULT = 50.0
+NUM_MOUNTS = 1
+MOUNT_HEALTH_TO_DAMAGE_RATIO = 8.0
+
+
+@st.cache_data
+def load_mount_damage_table(
+    csv_path: Path = MOUNT_DAMAGE_CSV,
+) -> dict[int, dict[str, float]]:
+  """Loads mount_damage_by_level.csv into {level: {rarity: base_damage}}."""
+  df = pd.read_csv(csv_path)
+  df.columns = df.columns.astype(str).str.strip()
+  df["Level"] = pd.to_numeric(df["Level"], errors="coerce")
+  df = df.dropna(subset=["Level"]).copy()
+  df["Level"] = df["Level"].astype(int)
+
+  table: dict[int, dict[str, float]] = {}
+  for _, row in df.iterrows():
+    lvl = int(row["Level"])
+    lvl_map: dict[str, float] = {}
+    for col in RARITY_COLS:
+      if col in df.columns:
+        lvl_map[col] = float(
+            pd.to_numeric(row[col], errors="coerce") or 0.0
+        )
+    table[lvl] = lvl_map
+  return table
+
+
+def compute_mount_power_gains(
+    player: pd.Series | dict,
+    ascensions_gained: int,
+    target_tier: str,
+    target_asc: int,
+    mount_damage_table: dict[int, dict[str, float]],
+) -> tuple[str, float, float]:
+  """Returns (formatted_raw_gain, power_gain_pct, raw_gain_numeric) for the player's mount."""
+  user_pwr = float(
+      pd.to_numeric(player.get("power_val", 0.0), errors="coerce") or 0.0
+  )
+  asc_gained = max(0, int(ascensions_gained))
+  if user_pwr <= 0.0 or not mount_damage_table or asc_gained <= 0:
+    return "0", 0.0, 0.0
+
+  sample_mount_tier = str(player.get("mount_tier") or "Common").strip()
+  sample_mount_asc = _parse_ascension(
+      str(player.get("mount_summon_lvl") or "1_0_0")
+  )
+
+  if _pet_tier_rank(target_tier, target_asc) <= _pet_tier_rank(
+      sample_mount_tier, sample_mount_asc
+  ):
+    return "0", 0.0, 0.0
+
+  sample_mount_lvl = max(
+      1,
+      min(
+          100,
+          int(pd.to_numeric(player.get("mount_lvl", 1), errors="coerce") or 1),
+      ),
+  )
+  raw_dmg = float(
+      pd.to_numeric(player.get("mount_dmg", 0.0), errors="coerce") or 0.0
+  )
+  raw_hp = float(
+      pd.to_numeric(player.get("mount_health", 0.0), errors="coerce") or 0.0
+  )
+
+  sample_mount_pwr = 24.0 * raw_dmg + 3.0 * raw_hp
+
+  lvl_row = mount_damage_table.get(sample_mount_lvl)
+  lvl1_row = mount_damage_table.get(1)
+  if not lvl_row or not lvl1_row:
+    return "0", 0.0, 0.0
+
+  lookup_ref_damage = float(lvl_row.get(sample_mount_tier, 0.0))
+  lookup_ref_health = lookup_ref_damage * MOUNT_HEALTH_TO_DAMAGE_RATIO
+  if lookup_ref_damage <= 0.0 or lookup_ref_health <= 0.0:
+    return "0", 0.0, 0.0
+
+  user_dmg_multi = raw_dmg / lookup_ref_damage
+  user_hp_multi = raw_hp / lookup_ref_health
+
+  max_dmg_ref = float(lvl1_row.get(target_tier, 0.0))
+  if max_dmg_ref <= 0.0:
+    return "0", 0.0, 0.0
+  max_hp_ref = max_dmg_ref * MOUNT_HEALTH_TO_DAMAGE_RATIO
+
+  asc_mult = MOUNT_ASCENSION_MULT**asc_gained
+  max_dmg_real = max_dmg_ref * user_dmg_multi * asc_mult
+  max_hp_real = max_hp_ref * user_hp_multi * asc_mult
+  max_new_mount_pwr = 24.0 * max_dmg_real + 3.0 * max_hp_real
+
+  raw_gain = NUM_MOUNTS * max_new_mount_pwr - NUM_MOUNTS * sample_mount_pwr
+  pct_gain = round(100.0 * raw_gain / user_pwr, 2)
+  return format_raw_power_3sf(raw_gain), pct_gain, raw_gain
+
+
 def _mount_tier_cap_total(
     active_asc: int,
     max_asc_in_csv: int,
@@ -884,7 +983,8 @@ def mount_point_simulator(
       "max_tier",
       "max_tier_pct",
       "efficiency_pct", 
-      "power_increase",
+      "raw_power_gain",
+      "power_increase_pct",
   ]
 
   if players_df is None or players_df.empty:
@@ -1036,6 +1136,15 @@ def mount_point_simulator(
     final_tier = format_display_level(str(final_row["Level"]))
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
 
+    raw_power_gain_str, power_increase_pct, _ = compute_mount_power_gains(
+        player=player,
+        ascensions_gained=ascensions,
+        target_tier=max_tier_name,
+        target_asc=final_asc,
+        mount_damage_table=mount_damage_table,
+    )
+
+
     results.append({
         "Player": name,
         "max_summon_points_without_ascending": summon_points_without_ascending,
@@ -1049,7 +1158,8 @@ def mount_point_simulator(
         "max_tier": max_tier_name,
         "max_tier_pct": round(max_tier_pct, 2),
         "efficiency_pct": efficiency_pct,
-        "power_increase": 0.0,
+        "raw_power_gain": raw_power_gain_str, 
+        "power_increase_pct": power_increase_pct,
     })
 
   return pd.DataFrame(results, columns=output_cols)
