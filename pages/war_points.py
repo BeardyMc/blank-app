@@ -53,7 +53,7 @@ mount_ascend_df = (
     mount_sim_df[mount_sim_df["should_ascend"] == True]
     .sort_values(
         by=[
-            "efficiency_pct",
+            "power_increase_pct", 
             "summon_points_from_ascending",
             "merge_points_from_ascending",
         ],
