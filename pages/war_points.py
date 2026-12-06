@@ -181,7 +181,7 @@ with st.expander("Eggs & Pets", expanded=False):
             "max_tier",
             "max_tier_pct",
             "efficiency_pct",
-            "raw_power_gain"
+            "raw_power_gain", 
             "power_increase_pct",
         ]],
         use_container_width=True,
