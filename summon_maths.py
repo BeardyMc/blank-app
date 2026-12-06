@@ -710,6 +710,24 @@ def egg_point_simulator(
     final_tier = format_display_level(str(final_row["Level"]))
     max_tier_name, max_tier_pct = _get_max_unlocked_rarity(final_row)
 
+    if name == "InDiBiggin":
+      print("DEBUG InDiBiggin:", {
+        "cur_asc": cur_asc,
+        "active_asc": active_asc,
+        "final_asc": final_asc,
+        "ascensions_gained": ascensions,
+        "final_cum": final_cum,
+        "final_row_level": final_row.get("Level") if final_row is not None else None,
+        "max_tier_name": max_tier_name,
+        "player_pet_tier": player.get("pet_tier"),
+        "player_pet_lvl": player.get("pet_lvl"),
+        "player_pet_skew": player.get("pet_skew"),
+        "player_pet_dmg": player.get("pet_dmg"),
+        "player_pet_health": player.get("pet_health"),
+        "player_power_val": player.get("power_val"),
+      })
+ 
+    
     results.append({
         "Player": name,
         "max_points_without_ascending": points_without_ascending,
