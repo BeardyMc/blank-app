@@ -36,7 +36,7 @@ mount_sim_df = mount_point_simulator(players_df, mount_df, mount_map)
 skill_ascend_df = (
     skill_sim_df[skill_sim_df["should_ascend"] == True]
     .sort_values(
-        by=["efficiency_pct", "points_from_ascending"],
+        by=["tier_increase", "points_from_ascending"],
         ascending=[False, False],
     )
     .reset_index(drop=True)
@@ -152,7 +152,7 @@ with st.expander("Skills", expanded=False):
             "max_tier",
             "max_tier_pct",
             "efficiency_pct",
-            "power_increase",
+            "tier_increase",
         ]],
         use_container_width=True,
         hide_index=True,
