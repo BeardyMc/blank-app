@@ -1001,6 +1001,8 @@ def mount_point_simulator(
       BASE_CLOCKWINDER_COST * (1.0 - MAX_MOUNT_COST_REDUCTION / 100.0)
   )
 
+  mount_damage_table = load_mount_damage_table()
+
   for _, player in players_df.iterrows():
     name = str(player.get("player_name") or "Unknown").strip()
     raw_lvl = str(player.get("mount_summon_lvl") or "1_0_0").strip()
