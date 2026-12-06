@@ -44,7 +44,7 @@ skill_ascend_df = (
 egg_ascend_df = (
     egg_sim_df[egg_sim_df["should_ascend"] == True]
     .sort_values(
-        by=["efficiency_pct", "points_from_ascending"],
+        by=["power_increase_pct", "points_from_ascending"],
         ascending=[False, False],
     )
     .reset_index(drop=True)
@@ -181,13 +181,14 @@ with st.expander("Eggs & Pets", expanded=False):
             "max_tier",
             "max_tier_pct",
             "efficiency_pct",
-            "power_increase",
+            "raw_power_gain"
+            "power_increase_pct",
         ]],
         use_container_width=True,
         hide_index=True,
     )
 
-  st.subheader("Eligible Pet Ascensions (Sorted by Efficiency)")
+  st.subheader("Eligible Pet Ascensions (Sorted by power gain as percentage)")
   if egg_ascend_df.empty:
     st.info(
         "No players currently have enough eggshells/summons to safely ascend pets."
