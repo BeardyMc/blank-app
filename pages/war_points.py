@@ -220,7 +220,7 @@ with st.expander("Mounts", expanded=False):
         hide_index=True,
     )
 
-  st.subheader("Eligible Mount Ascensions (Sorted by Efficiency)")
+  st.subheader("Eligible Mount Ascensions (Sorted by power gain as percentage)")
   if mount_ascend_df.empty:
     st.info(
         "No players currently have enough clockwinders to safely ascend mounts."
