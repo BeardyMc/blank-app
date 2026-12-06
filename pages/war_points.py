@@ -112,21 +112,12 @@ total_mount_merge_from_asc = (
 )
 total_mount_ascend_players = len(mount_ascend_df)
 
-m1, m2 = st.columns(2, wrap=False)
-m1.metric("Total Hammers", f"{total_hammers:,}")
-m2.metric("Hammer Points", f"{total_hammer_points:,}")
-m1.metric("Skill Pts (No Ascend)", f"{total_skill_no_asc:,.0f}")
-m2.metric("Skill Pts (From Ascend)", f"{total_skill_from_asc:,.0f}")
-m1.metric("Egg Merger Pts (No Ascend)", f"{total_egg_no_asc:,.0f}")
-m2.metric("Egg Pts (From Ascend)", f"{total_egg_from_asc:,.0f}")
-m1.metric("Mount Summon Pts (No Ascend)", f"{total_mount_summon_no_asc:,.0f}")
-m2.metric("Mount Summon Pts (From Ascend)", f"{total_mount_summon_from_asc:,.0f}")
-m1.metric("Mount Merge Pts (No Ascend)", f"{total_mount_merge_no_asc:,.0f}")
-m2.metric("Mount Merge Pts (From Ascend)", f"{total_mount_merge_from_asc:,.0f}")
-m1.metric("Players Able to Ascend Pets", f"{total_egg_ascend_players}")
-m2.metric("Players Able to Ascend Mounts", f"{total_mount_ascend_players}")
 
-with st.expander("Hammers", expanded=False):
+h1, h2 = st.columns(2, wrap=False)
+h1.metric("Total Hammers", f"{total_hammers:,}")
+h2.metric("Hammer Points", f"{total_hammer_points:,}")
+
+with st.expander("Hammer points details", expanded=False):
   if hammer_df.empty:
     st.info("No player hammer data available yet.")
   else:
@@ -136,7 +127,12 @@ with st.expander("Hammers", expanded=False):
         hide_index=True,
     )
 
-with st.expander("Skills", expanded=False):
+
+s1, s2 = st.columns(2, wrap=False)
+s1.metric("Skill Pts Without Ascending", f"{total_skill_no_asc:,.0f}")
+s2.metric("Skill Pts From Ascending", f"{total_skill_from_asc:,.0f}")
+
+with st.expander("Skills points details", expanded=False):
   st.subheader("Skill Points Summary")
   if skill_sim_df.empty:
     st.info("No player skill data available yet.")
@@ -158,13 +154,18 @@ with st.expander("Skills", expanded=False):
         hide_index=True,
     )
 
-  st.subheader("Eligible Skill Ascensions (Sorted by Efficiency)")
+  st.subheader("Eligible Skill Ascensions (Sorted by Number of Tiers Gained)")
   if skill_ascend_df.empty:
     st.info("No players currently have enough summons to safely ascend skills.")
   else:
     st.dataframe(skill_ascend_df, use_container_width=True, hide_index=True)
 
-with st.expander("Eggs & Pets", expanded=False):
+
+e1, e2 = st.columns(2, wrap=False)
+e1.metric("Max Egg Merger Pts Without Ascending)", f"{total_egg_no_asc:,.0f}")
+e2.metric("Egg Pts From Ascending", f"{total_egg_from_asc:,.0f}")
+
+with st.expander("Eggs & Pets Summary", expanded=False):
   st.metric("No of players available to ascend", f"{total_egg_ascend_players}")
   st.subheader("Egg Merger & Ascension Summary")
   if egg_sim_df.empty:
@@ -196,7 +197,15 @@ with st.expander("Eggs & Pets", expanded=False):
   else:
     st.dataframe(egg_ascend_df, use_container_width=True, hide_index=True)
 
-with st.expander("Mounts", expanded=False):
+
+m1, m2 = st.columns(2, wrap=False)
+m1.metric("Mount Summon Pts Without Ascensions)", f"{total_mount_summon_no_asc:,.0f}")
+m1.metric("Mount Merge Pts Without Ascensions", f"{total_mount_merge_no_asc:,.0f}")
+m2.metric("Players Able to Ascend Mounts", f"{total_mount_ascend_players}")
+m2.metric("Maximum Mount Pts From Ascensions", f"{(total_mount_summon_from_asc+total_mount_merge_from_asc):,.0f}")
+
+with st.expander("Mounts Points Details", expanded=False):
+  st.metric("Players Able to Ascend Mounts", f"{total_mount_ascend_players}") 
   st.subheader("Mount Points Summary")
   if mount_sim_df.empty:
     st.info("No player mount data available yet.")
