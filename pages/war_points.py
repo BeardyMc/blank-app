@@ -146,7 +146,7 @@ total_mount_ascend_players = len(mount_ascend_df)
 
 # 5. Column configs (renames + number/percentage formatting)
 HAMMER_CONFIG = {
-    "Player": st.column_config.TextColumn("Player"),
+    "player_name": st.column_config.TextColumn("Player"),
     "hammers": st.column_config.NumberColumn("Hammers", format="%,.0f"),
     "hammer_points": st.column_config.NumberColumn(
         "Hammer Points", format="%,.0f"
@@ -248,7 +248,7 @@ with st.expander("Hammer points details", expanded=False):
   else:
     st.dataframe(
         hammer_df,
-        column_order=["Player", "hammers", "hammer_points"],
+        column_order=["player_name", "hammers", "hammer_points"],
         column_config=HAMMER_CONFIG,
         width="stretch",
         hide_index=True,
