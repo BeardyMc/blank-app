@@ -127,6 +127,7 @@ with st.expander("Hammer points details", expanded=False):
         hide_index=True,
     )
 
+st.divider()
 
 s1, s2 = st.columns(2, wrap=False)
 s1.metric("Skill Pts Without Ascending", f"{total_skill_no_asc:,.0f}")
@@ -160,6 +161,7 @@ with st.expander("Skills points details", expanded=False):
   else:
     st.dataframe(skill_ascend_df, use_container_width=True, hide_index=True)
 
+st.divider()
 
 e1, e2 = st.columns(2, wrap=False)
 e1.metric("Max Egg Merger Pts Without Ascending)", f"{total_egg_no_asc:,.0f}")
@@ -197,11 +199,11 @@ with st.expander("Eggs & Pets Summary", expanded=False):
   else:
     st.dataframe(egg_ascend_df, use_container_width=True, hide_index=True)
 
+st.divider()
 
-m1, m2 = st.columns(2, wrap=False)
+m1, m2 = st.columns(2, wrap=False, vertical_alignment="bottom")
 m1.metric("Mount Summon Pts Without Ascensions)", f"{total_mount_summon_no_asc:,.0f}")
 m1.metric("Mount Merge Pts Without Ascensions", f"{total_mount_merge_no_asc:,.0f}")
-m2.metric("Players Able to Ascend Mounts", f"{total_mount_ascend_players}")
 m2.metric("Maximum Mount Pts From Ascensions", f"{(total_mount_summon_from_asc+total_mount_merge_from_asc):,.0f}")
 
 with st.expander("Mounts Points Details", expanded=False):
