@@ -2,203 +2,253 @@
   "players": [
     {
       "Rank": "Leader",
-      "Player Name": "Mypleasure"
+      "Player Name": "Mypleasure",
+      "power": 49600000000000.0
     },
     {
       "Rank": "Commander",
-      "Player Name": "Kitty87"
+      "Player Name": "Kitty87",
+      "power": 4470000000000.0
     },
     {
       "Rank": "Captain",
-      "Player Name": "BeardyMcBeard"
+      "Player Name": "BeardyMcBeard",
+      "power": 961000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "JJokocha02"
+      "Player Name": "JJokocha02",
+      "power": 458000000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "TrenGoblin"
+      "Player Name": "PlayerOne93",
+      "power": 297000000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Aymee"
+      "Player Name": "krito",
+      "power": 98100000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Idle0"
+      "Player Name": "WeirdOne",
+      "power": 85000000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "InDiBiggin"
+      "Player Name": "Fourleaf",
+      "power": 48600000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "BigMlxx"
+      "Player Name": "isibat",
+      "power": 47000000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "SaEd"
+      "Player Name": "DaisukeNeko",
+      "power": 36500000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "SirQuacksALot"
+      "Player Name": "Chopa",
+      "power": 34300000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Default9239492"
+      "Player Name": "Idle0",
+      "power": 25300000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Michas1337"
+      "Player Name": "sQz",
+      "power": 3640000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "M4DM3D1C"
+      "Player Name": "VrJ",
+      "power": 3230000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "MightyCarkey"
+      "Player Name": "Unknownz",
+      "power": 3010000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Ozzyjack"
+      "Player Name": "Naonx",
+      "power": 2640000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Best11"
+      "Player Name": "Prelude97",
+      "power": 2500000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Chopa"
+      "Player Name": "BigMlxx",
+      "power": 2320000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "DaisukeNeko"
+      "Player Name": "Best11",
+      "power": 2200000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "daskenny"
+      "Player Name": "TrenGoblin",
+      "power": 2140000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Degs224"
+      "Player Name": "Aymee",
+      "power": 2140000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Fourleaf"
+      "Player Name": "InDiBiggin",
+      "power": 2090000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Gladiatorus"
+      "Player Name": "SaEd",
+      "power": 2020000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Hamza72"
+      "Player Name": "SirQuacksALot",
+      "power": 1930000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "ILM"
+      "Player Name": "VictoriaLady",
+      "power": 1900000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "isibat"
+      "Player Name": "yodda222",
+      "power": 1670000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "JoeB"
+      "Player Name": "ILM",
+      "power": 1520000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "KevinTheDuck"
+      "Player Name": "Skrush",
+      "power": 1450000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "krito"
+      "Player Name": "Slowi",
+      "power": 1340000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Lumiku"
+      "Player Name": "TimBeam90",
+      "power": 1330000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Naonx"
+      "Player Name": "Pusseydon",
+      "power": 1330000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Pelee"
+      "Player Name": "Skuuuuu",
+      "power": 1210000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "PlayerOne93"
+      "Player Name": "Default9239492",
+      "power": 1170000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Prelude97"
+      "Player Name": "MightyCarkey",
+      "power": 1050000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Pusseydon"
+      "Player Name": "Lumiku",
+      "power": 1050000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "RAAAWRR"
+      "Player Name": "Degs224",
+      "power": 1030000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Ravebaby"
+      "Player Name": "Sjvisser",
+      "power": 898000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Rubinator"
+      "Player Name": "daskenny",
+      "power": 810000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Sjvisser"
+      "Player Name": "Michas1337",
+      "power": 801000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Skrush"
+      "Player Name": "Gladiatorus",
+      "power": 765000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Skuuuuu"
+      "Player Name": "M4DM3D1C",
+      "power": 730000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Slowi"
+      "Player Name": "Ravebaby",
+      "power": 498000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "sQz"
+      "Player Name": "RAAAWRR",
+      "power": 475000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "TimBeam90"
+      "Player Name": "Rubinator",
+      "power": 227000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Unknownz"
+      "Player Name": "Hamza72",
+      "power": 184000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "VictoriaLady"
+      "Player Name": "Pelee",
+      "power": 113000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "VrJ"
+      "Player Name": "KevinTheDuck",
+      "power": 103000000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "WeirdOne"
+      "Player Name": "Ozzyjack",
+      "power": 95200000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "Y4SSS"
+      "Player Name": "JoeB",
+      "power": 63200000000.0
     },
     {
       "Rank": "r4",
-      "Player Name": "yodda222"
+      "Player Name": "Y4SSSS",
+      "power": 11200000000.0
     }
   ]
 }
