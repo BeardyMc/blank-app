@@ -429,8 +429,8 @@ outstanding_names = [
 outstanding_count = len(outstanding_names)
 
 m1, m2 = st.columns(2, wrap=False)
-m1.metric("Players Data Saved", f"{saved_count} / {len(roster_names)}")
-m2.metric("Players Outstanding", outstanding_count)
+m1.metric("Players Updated This Week", f"{saved_count} / {len(roster_names)}")
+m2.metric("Players Outstanding This Week", outstanding_count)
 
 with st.expander(f"Players Outstanding ({outstanding_count})", expanded=False):
   if outstanding_names:
