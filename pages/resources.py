@@ -432,15 +432,36 @@ m1, m2 = st.columns(2, wrap=False)
 m1.metric("Players Updated This Week", f"{saved_count} / {len(roster_names)}")
 m2.metric("Players Outstanding This Week", outstanding_count)
 
+updated_names = [
+    name
+    for name in roster_names
+    if name.strip().lower() in current_week_names_lower
+]
+
 with st.expander(f"Players Outstanding ({outstanding_count})", expanded=False):
-  if outstanding_names:
-    st.dataframe(
-        {"Player Name": outstanding_names},
-        use_container_width=True,
-        hide_index=True,
-    )
-  else:
-    st.success("All roster players have updated their resources this week!")
+  col_out, col_upd = st.columns(2, wrap=False)
+
+  with col_out:
+    st.markdown(f"**Outstanding ({len(outstanding_names)})**")
+    if outstanding_names:
+      st.dataframe(
+          {"Player Name": outstanding_names},
+          use_container_width=True,
+          hide_index=True,
+      )
+    else:
+      st.success("All roster players have updated their resources this week!")
+
+  with col_upd:
+    st.markdown(f"**Updated This Week ({len(updated_names)})**")
+    if updated_names:
+      st.dataframe(
+          {"Player Name": updated_names},
+          use_container_width=True,
+          hide_index=True,
+      )
+    else:
+      st.info("No roster players have updated yet this week.") 
 
 with st.expander("Saved Clan Resources", expanded=False):
   st.dataframe(saved_players_df, use_container_width=True, hide_index=True)
