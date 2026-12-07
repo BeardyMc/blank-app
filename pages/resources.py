@@ -445,8 +445,8 @@ with st.expander(f"Players Outstanding ({outstanding_count})", expanded=False):
     st.markdown(f"**Outstanding ({len(outstanding_names)})**")
     if outstanding_names:
       st.dataframe(
-          {"Player Name": outstanding_names},
-          use_container_width=True,
+          {"Outstanding Players": outstanding_names},
+          width="stretch",
           hide_index=True,
       )
     else:
@@ -456,12 +456,12 @@ with st.expander(f"Players Outstanding ({outstanding_count})", expanded=False):
     st.markdown(f"**Updated This Week ({len(updated_names)})**")
     if updated_names:
       st.dataframe(
-          {"Player Name": updated_names},
-          use_container_width=True,
+          {"Updated Players": updated_names},
+          width="stretch",
           hide_index=True,
       )
     else:
       st.info("No roster players have updated yet this week.") 
 
 with st.expander("Saved Clan Resources", expanded=False):
-  st.dataframe(saved_players_df, use_container_width=True, hide_index=True)
+  st.dataframe(saved_players_df, width="stretch", hide_index=True)
