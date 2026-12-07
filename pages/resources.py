@@ -265,7 +265,7 @@ with st.form("clan_resources_form"):
       required=True,
       wrap=True,
       help=_build_skew_help_text(pet_tier),
-      label_visibility="collapsed",
+     # label_visibility="collapsed",
   ) 
   p1, p2, p3 = st.columns(3, wrap=False)
   with p1:
