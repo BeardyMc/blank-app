@@ -61,6 +61,57 @@ RARITY_COLS = [
     "Eternal",
 ]
 
+PET_EXAMPLES_BY_SKEW: dict[str, dict[str, str]] = {
+    "Damage": {
+        "Common": "Dog",
+        "Rare": "Spider / Scorpion",
+        "Epic": "Saber Tooth / Tiger",
+        "Legendary": "Serpent / Kitsune",
+        "Ultimate": "Electry",
+        "Mythic": "Spectral Tiger",
+        "Heroic": "White Lion Cub",
+        "Infinite": "Ink Stag",
+        "Eternal": "Cosmic Jellyfish",
+    },
+    "Balanced": {
+        "Common": "Chicken / Cat / Mouse",
+        "Rare": "Ostrich",
+        "Epic": "Unicorn",
+        "Legendary": "Cerberus",
+        "Ultimate": "Enchanted Elk",
+        "Mythic": "Baby Dragon",
+        "Heroic": "Hover Bot",
+        "Infinite": "Eclipse Mask",
+        "Eternal": "Prism Crane",
+    },
+    "Health": {
+        "Common": "Snail / Turtle",
+        "Rare": "Hedgehog / Bear",
+        "Epic": "Griffin / Panda",
+        "Ultimate": "Treant",
+        "Mythic": "Genie",
+        "Heroic": "Crystal Golem",
+        "Infinite": "Star Whale",
+        "Eternal": "Golden Wisp",
+    },
+}
+
+def _build_skew_help_text(selected_tier: str | None = None) -> str:
+  lines = []
+  for skew in ("Damage", "Balanced", "Health"):
+    tier_map = PET_EXAMPLES_BY_SKEW[skew]
+    parts = []
+    for tier in RARITY_COLS:
+      pet_name = tier_map.get(tier, "None")
+      if selected_tier and tier == selected_tier:
+        parts.append(f"**{tier}: {pet_name}**")
+      else:
+        parts.append(f"{tier}: {pet_name}")
+    lines.append(f"**{skew}** — " + " | ".join(parts))
+  return "\n\n".join(lines)
+
+
+
 with st.form("clan_resources_form"):
   if selected_player == None:
     st.subheader("Choose player you wish to update")
@@ -213,6 +264,7 @@ with st.form("clan_resources_form"):
       selection_mode="single", 
       required=True,
       wrap=True,
+      help=_build_skew_help_text(pet_tier),
       label_visibility="collapsed",
   ) 
   p1, p2, p3 = st.columns(3, wrap=False)
