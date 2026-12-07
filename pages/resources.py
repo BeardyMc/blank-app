@@ -189,6 +189,13 @@ with st.form("clan_resources_form"):
     )
   skill_level = f"{int(skill_level1)}_{int(skill_level2)}_{int(skill_level3)}"
 
+  with st.popover("Guide"):
+    st.image(
+        "assets/summon_progress_help.jpg",
+        caption="Summon Level, Level Progression, and Ascensions.",
+        width="stretch",
+    )
+
   st.divider() 
 
   e1, e2, e3 = st.columns(3, wrap=False)
