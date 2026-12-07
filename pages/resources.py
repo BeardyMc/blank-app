@@ -102,12 +102,10 @@ def _build_skew_help_text(selected_tier: str | None = None) -> str:
     tier_map = PET_EXAMPLES_BY_SKEW[skew]
     parts = []
     for tier in RARITY_COLS:
-      pet_name = tier_map.get(tier, "None")
-      if selected_tier and tier == selected_tier:
-        parts.append(f"**{tier}: {pet_name}**")
-      else:
+      pet_name = tier_map.get(tier, None)
+      if pet_name != None:
         parts.append(f"{tier}: {pet_name}")
-    lines.append(f"**{skew}** — " + " | ".join(parts))
+    lines.append(f"**{skew}** pets: " + " | ".join(parts))
   return "\n\n".join(lines)
 
 
