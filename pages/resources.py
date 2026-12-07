@@ -189,7 +189,7 @@ with st.form("clan_resources_form"):
     )
   skill_level = f"{int(skill_level1)}_{int(skill_level2)}_{int(skill_level3)}"
 
-  with st.popover("Guide"):
+  with st.expander("Where to find Summon Level, Level Progression & Ascensions", expanded=False):
     st.image(
         "assets/summon_progress_help.jpg",
         caption="Summon Level, Level Progression, and Ascensions.",
