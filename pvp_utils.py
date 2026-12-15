@@ -1122,6 +1122,10 @@ def _is_stale_stream_error(exc: Exception) -> bool:
   return (
       "stream not found" in msg
       or "stream_expired" in msg
+      or "stream error" in msg
+      or "idle for too long" in msg
+      or "rolled back" in msg
+      or "sqlite_busy" in msg
       or ("hrana" in msg and "404" in msg)
   )
 
