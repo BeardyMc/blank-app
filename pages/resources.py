@@ -311,7 +311,7 @@ with st.form("clan_resources_form"):
     for r in range(0,31)
   )
   cost_red_help = (
-    "Check the tech tree, or compare the cost of 15 mounts cost:\nf"{cost_red_lines}"
+    "Check the tech tree, or compare the cost of 15 mounts cost:\n f"{cost_red_lines}"
   )
   m3, m4 = st.columns(2, wrap=False)
   with m3:
