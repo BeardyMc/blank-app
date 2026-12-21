@@ -326,7 +326,7 @@ with st.form("clan_resources_form"):
 
   with st.expander("Why cost reduction instead of cost?", expanded=False):
     st.caption(
-        "The game rounds up cost for one mount, you can see this by looking at the cost of 15 mounts:" 
+        "The game rounds up cost for one mount, you can see this by looking at the cost of 15 mounts:"
     )
     rows = [
         {
@@ -335,7 +335,21 @@ with st.form("clan_resources_form"):
         }
         for r in range(0, 31)
     ]
-    st.dataframe(rows, hide_index=True, width="stretch") 
+    st.dataframe(
+        rows,
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "Reduction": st.column_config.TextColumn("Reduction", alignment="center"),
+            "15 Mounts": st.column_config.NumberColumn(
+                "15 Mounts",
+                format="%,.0f",
+                alignment="center",
+            ),
+        },
+    )
+ 
+
   m5, m6, m7 = st.columns(3,wrap=False)
   ex_mount_lvl = existing.get("mount_summon_lvl", "1_0_0") 
   ex_e1, ex_e2, ex_e3 = skill_lvl_parse(ex_mount_lvl)
