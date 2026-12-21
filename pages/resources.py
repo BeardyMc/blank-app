@@ -305,6 +305,14 @@ with st.form("clan_resources_form"):
         step=1,
         value=int(existing.get("mount_mergers", 0)),
     )
+
+  cost_red_lines = "\n".join(
+    f"- {r}% reduction: {math.ceil(50 * (1 - r / 100) * 15)}"
+    for r in range(0,31)
+  )
+  cost_red_help = (
+    "Check the tech tree, or compare the cost of 15 mounts cost:\nf"{cost_red_lines}"
+  )
   m3, m4 = st.columns(2, wrap=False)
   with m3:
     mount_cost_reduction = st.slider(
@@ -313,12 +321,13 @@ with st.form("clan_resources_form"):
         step=1,
         max_value=30, 
         value=int(existing.get("mount_cost_reduction", 0)),
+        help=cost_red_help,
     )
   with m4:
     mount_extra_chance = st.slider(
         "Mount Summon Extra Chance",
         min_value=0,
-        step=1, 
+        step=2, 
         max_value=50, 
         value=int(existing.get("mount_extra_chance", 0)),
     )
