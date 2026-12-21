@@ -326,7 +326,7 @@ with st.form("clan_resources_form"):
 
   with st.expander("Why cost reduction instead of cost?", expanded=False):
     st.caption(
-        "The game rounds up cost for one mount, you can see this by looking at the cost of 15 mounts:
+        "The game rounds up cost for one mount, you can see this by looking at the cost of 15 mounts:" 
     )
     rows = [
         {
