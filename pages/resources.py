@@ -120,7 +120,7 @@ st.markdown(
         display: grid !important;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.5rem;
-        align-items: end;
+        align-items: stretch;
     }
 
     [class*="st-key-hscroll_"] [data-testid="stColumn"] {
@@ -128,8 +128,29 @@ st.markdown(
         min-width: 0 !important;
     }
 
-    /* A bit more room for the numbers on phones */
+    /* Stretch every wrapper around a widget to the full height of the row */
+    [class*="st-key-hscroll_"] [data-testid="stColumn"],
+    [class*="st-key-hscroll_"] [data-testid="stColumn"] div:has([data-testid="stWidgetLabel"]) {
+        display: flex !important;
+        flex-direction: column;
+        flex: 1 1 auto;
+    }
+
+    /* Label stays at the top, input box / slider drops to the bottom */
+    [class*="st-key-hscroll_"] [data-testid="stWidgetLabel"] {
+        align-items: flex-start;
+    }
+
+    [class*="st-key-hscroll_"] [data-testid="stWidgetLabel"] + div {
+        margin-top: auto;
+    }
+
+    /* Phones: smaller labels and a bit more room for the numbers */
     @media (max-width: 640px) {
+        [class*="st-key-hscroll_"] [data-testid="stWidgetLabel"] p {
+            font-size: 12px !important;
+        }
+
         [class*="st-key-hscroll_"] input {
             padding-left: 0.5rem !important;
             padding-right: 0.25rem !important;
