@@ -133,7 +133,7 @@ def img_tag(path: str, size: int = 28) -> str:
 
 
 
-#CSS FOR 3 WIDE ROWS
+# CSS for custom styles
 st.markdown(
     """
     <style>
@@ -174,6 +174,15 @@ st.markdown(
             padding-right: 0.25rem !important;
         }
     }
+
+    /* dividers gap at bottom is too wide */
+    [data-testid="stDivider"],
+    [data-testid="stDivider"] hr,
+    hr {
+        margin-top: 0.35rem !important;
+        margin-bottom: 0.2rem !important;
+    }
+
     </style>
     """,
     unsafe_allow_html=True,
@@ -183,6 +192,7 @@ st.markdown(
 def hscroll_columns(name: str, spec, *, wrap: bool = False, **col_kwargs):
   with st.container(key=f"hscroll_{name}"):
     yield st.columns(spec, wrap=wrap, gap="xxsmall", vertical_alignment="bottom", **col_kwargs)
+
 
 
 ## form inputs ##
@@ -216,9 +226,10 @@ with st.form("clan_resources_form"):
     forge_lvl = st.number_input(
         "Forge level", min_value=1, step=1, max_value=50, value=int(existing.get("forge_lvl", 1)))
 
-  st.divider()
+  st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
 
-  st.markdown(
+  b1, b2 = st.columns([0.2 0.8])
+  b2.markdown(
     f"""
     <div style="display:flex;justify-content:center;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
         {img_tag("assets/icon_skills.webp", 28)}
