@@ -125,21 +125,36 @@ st.markdown(
         padding-right: 32px;
     }
 
+    /* Keep columns from stretching or collapsing into narrow stacks */
     [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] > div {
-        flex: 0 0 auto;
-        min-width: 155px;
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+
+    /* Cap the number_input widget box and inner wrappers */
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] {
+        width: 112px !important;
+        min-width: 0 !important;
+    }
+
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div,
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div > div {
+        width: 100% !important;
+        min-width: 0 !important;
     }
 
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"] input {
-        font-size: 0.9rem;
-        padding-left: 0.45rem;
-        padding-right: 0.45rem;
+        min-width: 0 !important;
+        padding-left: 0.35rem !important;
+        padding-right: 0.25rem !important;
+        font-size: 0.85rem !important;
     }
 
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"] button {
-        width: 1.85rem;
-        min-width: 1.85rem;
-        padding: 0;
+        width: 1.55rem !important;
+        min-width: 1.55rem !important;
+        padding: 0 !important;
     }
 
     /* Non-scrolling right-edge fade overlay */
