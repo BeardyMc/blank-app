@@ -135,34 +135,6 @@ st.markdown(
             padding-right: 0.25rem !important;
         }
     }
-
-    [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-    align-items: end !important;
-}
-
-    /* Undo the flex-column stretching that caused the uneven jumps */
-    [class*="st-key-hscroll_"] [data-testid="stColumn"],
-    [class*="st-key-hscroll_"] [data-testid="stColumn"] > div,
-    [class*="st-key-hscroll_"] [data-testid="stColumn"] > div > [data-testid="stVerticalBlock"],
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"],
-    [class*="st-key-hscroll_"] [data-testid="stTextInput"],
-    [class*="st-key-hscroll_"] [data-testid="stSlider"] {
-        display: block !important;
-        height: auto !important;
-        flex: none !important;
-        margin-top: 0 !important;
-    }
-
-    /* Reserve 2 lines for labels so single-line labels don't lift their boxes */
-    [class*="st-key-hscroll_"] [data-testid="stWidgetLabel"] {
-        min-height: 2.4em;
-        display: flex;
-        align-items: flex-end;
-    }
-
     </style>
     """,
     unsafe_allow_html=True,
@@ -171,7 +143,7 @@ st.markdown(
 @contextmanager
 def hscroll_columns(name: str, spec, *, wrap: bool = False, **col_kwargs):
   with st.container(key=f"hscroll_{name}"):
-    yield st.columns(spec, wrap=wrap, gap="xxsmall", **col_kwargs)
+    yield st.columns(spec, wrap=wrap, gap="xxsmall", vertical_alignment="bottom", **col_kwargs)
 
 
 ## form inputs ##
@@ -196,7 +168,7 @@ with st.form("clan_resources_form"):
         value=int(existing.get("clan_tech_vials", 0)),
     ) 
 
-  f1, f2 = st.columns(2,wrap=False)
+  f1, f2 = st.columns(2, vertical_alignment="bottom", wrap=False)
   with f1:
     hammers = st.number_input(
         "Hammers", min_value=0, step=1, value=int(existing.get("hammers", 0))
@@ -207,7 +179,7 @@ with st.form("clan_resources_form"):
 
   st.divider()
 
-  s1, s2 = st.columns(2,wrap=False)
+  s1, s2 = st.columns(2,wrap=False, vertical_alignment="bottom")
   with s1:
     skill_tickets = st.number_input(
         "Skill Tickets",
@@ -355,7 +327,7 @@ with st.form("clan_resources_form"):
 
   st.divider()
 
-  m1, m2 = st.columns(2, wrap=False)
+  m1, m2 = st.columns(2, wrap=False, vertical_alignment="bottom")
   with m1:
     mount_clockwinders = st.number_input(
         "Mount Clockwinders",
@@ -370,7 +342,7 @@ with st.form("clan_resources_form"):
         step=1,
         value=int(existing.get("mount_mergers", 0)),
     )
-  m3, m4 = st.columns(2, wrap=False)
+  m3, m4 = st.columns(2, wrap=False, vertical_alignment="bottom")
   with m3:
     mount_cost_reduction = st.slider(
         "Mount Cost Reduction",
