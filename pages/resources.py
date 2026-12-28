@@ -113,19 +113,38 @@ def _build_skew_help_text(selected_tier: str | None = None) -> str:
 st.markdown(
     """
     <style>
+    [class*="st-key-hscroll_"] {
+        position: relative;
+    }
+
     [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] {
         overflow-x: auto;
         flex-wrap: nowrap !important;
         scrollbar-width: thin;
         scrollbar-color: rgba(245, 247, 250, 0.35) transparent;
-        -webkit-overflow-scrolling: touch;
-        padding-right: 28px;
-        -webkit-mask-image: linear-gradient(
-            to right, #000 0%, #000 calc(100% - 36px), transparent 100%
+        padding-right: 32px;
+    }
+
+    [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] > div {
+        flex: 0 0 auto;
+        min-width: 155px;
+    }
+
+    /* Non-scrolling right-edge fade overlay */
+    [class*="st-key-hscroll_"]::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 44px;
+        pointer-events: none;
+        background: linear-gradient(
+            to right,
+            rgba(20, 24, 32, 0) 0%,
+            rgba(20, 24, 32, 0.92) 100%
         );
-        mask-image: linear-gradient(
-            to right, #000 0%, #000 calc(100% - 36px), transparent 100%
-        );
+        z-index: 2;
     }
     </style>
     """,
