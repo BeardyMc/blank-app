@@ -228,7 +228,7 @@ with st.form("clan_resources_form"):
 
   st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
 
-  b1, b2 = st.columns([0.2 0.8])
+  b1, b2 = st.columns([0.2, 0.8])
   b2.markdown(
     f"""
     <div style="display:flex;justify-content:center;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
