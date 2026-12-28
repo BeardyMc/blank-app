@@ -115,78 +115,25 @@ def _build_skew_help_text(selected_tier: str | None = None) -> str:
 st.markdown(
     """
     <style>
-    [class*="st-key-hscroll_"] {
-        position: relative;
-        container-type: inline-size;
-    }
-
+    /* Three equal columns that always fit: no sideways scroll, no fade */
     [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] {
-        overflow-x: auto;
-        flex-wrap: nowrap !important;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(245, 247, 250, 0.35) transparent;
-        padding-right: 32px;
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+        align-items: end;
     }
 
-    /* Keep columns from stretching or collapsing into narrow stacks */
-    [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] > div {
-        flex: 0 0 auto !important;
+    [class*="st-key-hscroll_"] [data-testid="stColumn"] {
         width: auto !important;
         min-width: 0 !important;
     }
 
-    /* ~1/3 of the hscroll_ container width for number, text, and slider inputs */
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"],
-    [class*="st-key-hscroll_"] [data-testid="stTextInput"],
-    [class*="st-key-hscroll_"] [data-testid="stSlider"] {
-        width: clamp(104px, 31cqi, 180px) !important;
-        min-width: 0 !important;
-    }
-
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div,
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div > div,
-    [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div,
-    [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div > div,
-    [class*="st-key-hscroll_"] [data-testid="stSlider"] > div {
-        width: 100% !important;
-        min-width: 0 !important;
-    }
-
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] input,
-    [class*="st-key-hscroll_"] [data-testid="stTextInput"] input {
-        min-width: 0 !important;
-        padding-left: 0.35rem !important;
-        padding-right: 0.25rem !important;
-        font-size: 0.85rem !important;
-    }
-
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] button {
-        width: 1.55rem !important;
-        min-width: 1.55rem !important;
-        padding: 0 !important;
-    }
-
-    /* Keep slider labels/values readable without pushing the row wider */
-    [class*="st-key-hscroll_"] [data-testid="stSlider"] [data-testid="stTickBarMin"],
-    [class*="st-key-hscroll_"] [data-testid="stSlider"] [data-testid="stTickBarMax"] {
-        font-size: 0.72rem !important;
-    }
-
-    /* Non-scrolling right-edge fade overlay */
-    [class*="st-key-hscroll_"]::after {
-        content: "";
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        width: 44px;
-        pointer-events: none;
-        background: linear-gradient(
-            to right,
-            rgba(20, 24, 32, 0) 0%,
-            rgba(20, 24, 32, 0.92) 100%
-        );
-        z-index: 2;
+    /* A bit more room for the numbers on phones */
+    @media (max-width: 640px) {
+        [class*="st-key-hscroll_"] input {
+            padding-left: 0.5rem !important;
+            padding-right: 0.25rem !important;
+        }
     }
     </style>
     """,
