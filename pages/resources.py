@@ -126,25 +126,30 @@ st.markdown(
         padding-right: 32px;
     }
 
+    /* Keep columns from stretching or collapsing into narrow stacks */
     [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] > div {
         flex: 0 0 auto !important;
         width: auto !important;
         min-width: 0 !important;
     }
 
-    /* ~1/3 of the hscroll_ container width (clamped so steppers stay usable) */
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] {
+    /* ~1/3 of the hscroll_ container width for both number and text inputs */
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"],
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"] {
         width: clamp(104px, 31cqi, 180px) !important;
         min-width: 0 !important;
     }
 
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div,
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div > div {
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div > div,
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div,
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div > div {
         width: 100% !important;
         min-width: 0 !important;
     }
 
-    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] input {
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] input,
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"] input {
         min-width: 0 !important;
         padding-left: 0.35rem !important;
         padding-right: 0.25rem !important;
@@ -157,6 +162,7 @@ st.markdown(
         padding: 0 !important;
     }
 
+    /* Non-scrolling right-edge fade overlay */
     [class*="st-key-hscroll_"]::after {
         content: "";
         position: absolute;
@@ -177,11 +183,10 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-
 @contextmanager
 def hscroll_columns(name: str, spec, *, wrap: bool = False, **col_kwargs):
   with st.container(key=f"hscroll_{name}"):
-    yield st.columns(spec, wrap=wrap, gap="xxsmall", **col_kwargs)
+    yield st.columns(spec, wrap=wrap, **col_kwargs)
 
 
 ## form inputs ##
