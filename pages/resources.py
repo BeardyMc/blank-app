@@ -135,6 +135,28 @@ st.markdown(
             padding-right: 0.25rem !important;
         }
     }
+
+    /* Equal-height grid cells so bottoms align across the row */
+    [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] {
+        align-items: stretch !important;
+    }
+
+    [class*="st-key-hscroll_"] [data-testid="stColumn"],
+    [class*="st-key-hscroll_"] [data-testid="stColumn"] > div,
+    [class*="st-key-hscroll_"] [data-testid="stVerticalBlock"] {
+        height: 100%;
+    }
+
+    /* Pin label to top and push the control to the bottom */
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"],
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"],
+    [class*="st-key-hscroll_"] [data-testid="stSlider"] {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        height: 100% !important;
+    }
+
     </style>
     """,
     unsafe_allow_html=True,
@@ -143,7 +165,7 @@ st.markdown(
 @contextmanager
 def hscroll_columns(name: str, spec, *, wrap: bool = False, **col_kwargs):
   with st.container(key=f"hscroll_{name}"):
-    yield st.columns(spec, wrap=wrap, gap="xxsmall", vertical_alignment="bottom", **col_kwargs)
+    yield st.columns(spec, wrap=wrap, gap="xxsmall", **col_kwargs)
 
 
 ## form inputs ##
