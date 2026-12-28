@@ -147,10 +147,6 @@ st.markdown(
 
     /* Phones: smaller labels and a bit more room for the numbers */
     @media (max-width: 640px) {
-        [class*="st-key-hscroll_"] [data-testid="stWidgetLabel"] p {
-            font-size: 12px !important;
-        }
-
         [class*="st-key-hscroll_"] input {
             padding-left: 0.5rem !important;
             padding-right: 0.25rem !important;
