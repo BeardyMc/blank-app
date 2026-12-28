@@ -269,7 +269,7 @@ with st.form("clan_resources_form"):
       )
     with e3:
       egg_summon_chance = st.slider(
-        "Egg Summon Chance",
+        "Extra 🥚 Chance",
         min_value=0,
         step=2,
         max_value=50,
@@ -331,13 +331,13 @@ with st.form("clan_resources_form"):
       pet_lvl = st.number_input("Pet level", min_value=1, step=1, max_value=100, value=existing.get("pet_lvl", 1))
     with p2:
       pet_dmg = st.text_input(
-        "Damage (e.g. 69b)",
+        "Damage (e.g. 1b)",
         value=format_compact_input(existing.get("pet_dmg", 0.0)),
         key=f"pet_dmg_{selected_player}",
       )
     with p3:
       pet_health = st.text_input(
-        "Health (e.g. 552b)",
+        "Health (e.g. 8b)",
         value=format_compact_input(existing.get("pet_health", 0.0)),
         key=f"pet_health_{selected_player}",
       )
@@ -347,7 +347,7 @@ with st.form("clan_resources_form"):
   m1, m2 = st.columns(2, wrap=False, vertical_alignment="bottom")
   with m1:
     mount_clockwinders = st.number_input(
-        "Mount Clockwinders",
+        "Mount Winders",
         min_value=0,
         step=1,
         value=int(existing.get("mount_clockwinders", 0)),
@@ -370,7 +370,7 @@ with st.form("clan_resources_form"):
     )
   with m4:
     mount_extra_chance = st.slider(
-        "Mount Summon Extra Chance",
+        "Extra 🐎 Chance",
         min_value=0,
         step=2, 
         max_value=50, 
@@ -449,13 +449,13 @@ with st.form("clan_resources_form"):
       mount_lvl = st.number_input("Mount level", min_value=1, step=1, max_value=100, value=existing.get("mount_lvl", 1))
     with m9:
       mount_dmg = st.text_input(
-        "Damage (e.g. 69b)",
+        "Damage (e.g. 1b)",
         value=format_compact_input(existing.get("mount_dmg", 0.0)),
         key=f"mount_damage_{selected_player}",
       )
     with m10:
       mount_health = st.text_input(
-        "Health (e.g. 552b)",
+        "Health (e.g. 8b)",
         value=format_compact_input(existing.get("mount_health", 0.0)),
         key=f"mount_health_{selected_player}",
       )
