@@ -136,27 +136,40 @@ st.markdown(
         }
     }
 
-    /* Equal-height grid cells so bottoms align across the row */
+    /* 1. Make all 3 grid tracks equal height */
     [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
         align-items: stretch !important;
     }
 
+    /* 2. Let columns and their internal vertical blocks fill the row height */
     [class*="st-key-hscroll_"] [data-testid="stColumn"],
     [class*="st-key-hscroll_"] [data-testid="stColumn"] > div,
-    [class*="st-key-hscroll_"] [data-testid="stVerticalBlock"] {
-        height: 100%;
+    [class*="st-key-hscroll_"] [data-testid="stColumn"] > div > [data-testid="stVerticalBlock"] {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100% !important;
+        min-height: 0 !important;
     }
 
-    /* Pin label to top and push the control to the bottom */
+    /* 3. Make each widget a column that fills its cell */
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"],
     [class*="st-key-hscroll_"] [data-testid="stTextInput"],
     [class*="st-key-hscroll_"] [data-testid="stSlider"] {
         display: flex !important;
         flex-direction: column !important;
-        justify-content: space-between !important;
-        height: 100% !important;
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
     }
 
+    /* 4. Pin the control (last child inside the widget) to the bottom */
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div:last-child,
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div:last-child,
+    [class*="st-key-hscroll_"] [data-testid="stSlider"] > div:last-child {
+        margin-top: auto !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
