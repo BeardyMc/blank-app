@@ -110,6 +110,8 @@ def _build_skew_help_text(selected_tier: str | None = None) -> str:
     lines.append(f"**{skew}** pets: " + " | ".join(parts))
   return "\n\n".join(lines)
 
+
+#CSS FOR 3 WIDE ROWS
 st.markdown(
     """
     <style>
@@ -133,9 +135,10 @@ st.markdown(
         min-width: 0 !important;
     }
 
-    /* ~1/3 of the hscroll_ container width for both number and text inputs */
+    /* ~1/3 of the hscroll_ container width for number, text, and slider inputs */
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"],
-    [class*="st-key-hscroll_"] [data-testid="stTextInput"] {
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"],
+    [class*="st-key-hscroll_"] [data-testid="stSlider"] {
         width: clamp(104px, 31cqi, 180px) !important;
         min-width: 0 !important;
     }
@@ -143,7 +146,8 @@ st.markdown(
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div,
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"] > div > div,
     [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div,
-    [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div > div {
+    [class*="st-key-hscroll_"] [data-testid="stTextInput"] > div > div,
+    [class*="st-key-hscroll_"] [data-testid="stSlider"] > div {
         width: 100% !important;
         min-width: 0 !important;
     }
@@ -160,6 +164,12 @@ st.markdown(
         width: 1.55rem !important;
         min-width: 1.55rem !important;
         padding: 0 !important;
+    }
+
+    /* Keep slider labels/values readable without pushing the row wider */
+    [class*="st-key-hscroll_"] [data-testid="stSlider"] [data-testid="stTickBarMin"],
+    [class*="st-key-hscroll_"] [data-testid="stSlider"] [data-testid="stTickBarMax"] {
+        font-size: 0.72rem !important;
     }
 
     /* Non-scrolling right-edge fade overlay */
