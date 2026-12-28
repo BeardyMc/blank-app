@@ -115,6 +115,7 @@ st.markdown(
     <style>
     [class*="st-key-hscroll_"] {
         position: relative;
+        container-type: inline-size;
     }
 
     [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] {
@@ -125,16 +126,15 @@ st.markdown(
         padding-right: 32px;
     }
 
-    /* Keep columns from stretching or collapsing into narrow stacks */
     [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] > div {
         flex: 0 0 auto !important;
         width: auto !important;
         min-width: 0 !important;
     }
 
-    /* Cap the number_input widget box and inner wrappers */
+    /* ~1/3 of the hscroll_ container width (clamped so steppers stay usable) */
     [class*="st-key-hscroll_"] [data-testid="stNumberInput"] {
-        width: 112px !important;
+        width: clamp(104px, 31cqi, 180px) !important;
         min-width: 0 !important;
     }
 
@@ -157,7 +157,6 @@ st.markdown(
         padding: 0 !important;
     }
 
-    /* Non-scrolling right-edge fade overlay */
     [class*="st-key-hscroll_"]::after {
         content: "";
         position: absolute;
@@ -177,6 +176,7 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
 
 @contextmanager
 def hscroll_columns(name: str, spec, *, wrap: bool = False, **col_kwargs):
