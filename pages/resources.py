@@ -219,14 +219,15 @@ with st.form("clan_resources_form"):
   st.divider()
 
   st.markdown(
-        f"""
-        <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
-            {img_tag("assets/icon_skills.webp", 28)}
-            <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Skills</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    f"""
+    <div style="display:flex;justify-content:center;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
+        {img_tag("assets/icon_skills.webp", 28)}
+        <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Skills</span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+  )
+
 
   s1, s2 = st.columns(2,wrap=False, vertical_alignment="bottom")
   with s1:
