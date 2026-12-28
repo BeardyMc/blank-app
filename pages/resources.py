@@ -1,4 +1,6 @@
 import math
+import base64
+from pathlib import Path
 import streamlit as st
 from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager 
@@ -111,6 +113,26 @@ def _build_skew_help_text(selected_tier: str | None = None) -> str:
   return "\n\n".join(lines)
 
 
+MIME_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".svg": "image/svg+xml",
+}
+
+def img_tag(path: str, size: int = 28) -> str:
+    p = Path(path)
+    mime = MIME_TYPES.get(p.suffix.lower(), "application/octet-stream")
+    b64 = base64.b64encode(p.read_bytes()).decode()
+    return (
+        f'<img src="data:{mime};base64,{b64}" width="{size}" height="{size}" '
+        f'style="object-fit:contain;border-radius:6px;flex:0 0 auto;">'
+    )
+
+
+
 #CSS FOR 3 WIDE ROWS
 st.markdown(
     """
@@ -195,6 +217,16 @@ with st.form("clan_resources_form"):
         "Forge level", min_value=1, step=1, max_value=50, value=int(existing.get("forge_lvl", 1)))
 
   st.divider()
+
+  st.markdown(
+        f"""
+        <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
+            {img_tag("assets/icon_skills.webp", 28)}
+            <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Skills</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
   s1, s2 = st.columns(2,wrap=False, vertical_alignment="bottom")
   with s1:
