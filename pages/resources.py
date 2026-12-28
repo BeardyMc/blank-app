@@ -1,4 +1,6 @@
 import math
+import base64
+from pathlib import Path
 import streamlit as st
 from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager 
@@ -109,6 +111,11 @@ def _build_skew_help_text(selected_tier: str | None = None) -> str:
         parts.append(f"{tier}: {pet_name}")
     lines.append(f"**{skew}** pets: " + " | ".join(parts))
   return "\n\n".join(lines)
+
+
+def img_tag(path: str, size: int = 28) -> str:
+    b64 = base64.b64encode(Path(path).read_bytes()).decode()
+    return f'<img src="data:image/png;base64,{b64}" width="{size}" height="{size}" style="object-fit:contain;border-radius:6px;flex:0 0 auto;">'
 
 
 #CSS FOR 3 WIDE ROWS
