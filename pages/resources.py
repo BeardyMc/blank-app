@@ -130,6 +130,18 @@ st.markdown(
         min-width: 155px;
     }
 
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] input {
+        font-size: 0.9rem;
+        padding-left: 0.45rem;
+        padding-right: 0.45rem;
+    }
+
+    [class*="st-key-hscroll_"] [data-testid="stNumberInput"] button {
+        width: 1.85rem;
+        min-width: 1.85rem;
+        padding: 0;
+    }
+
     /* Non-scrolling right-edge fade overlay */
     [class*="st-key-hscroll_"]::after {
         content: "";
