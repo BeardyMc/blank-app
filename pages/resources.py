@@ -1,6 +1,7 @@
 import math
 import streamlit as st
 from datetime import datetime, timedelta, timezone
+from contextlib import contextmanager 
 from pvp_utils import (
     ensure_player_resources_table,
     format_compact_input,
@@ -109,8 +110,35 @@ def _build_skew_help_text(selected_tier: str | None = None) -> str:
     lines.append(f"**{skew}** pets: " + " | ".join(parts))
   return "\n\n".join(lines)
 
+st.markdown(
+    """
+    <style>
+    [class*="st-key-hscroll_"] [data-testid="stHorizontalBlock"] {
+        overflow-x: auto;
+        flex-wrap: nowrap !important;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(245, 247, 250, 0.35) transparent;
+        -webkit-overflow-scrolling: touch;
+        padding-right: 28px;
+        -webkit-mask-image: linear-gradient(
+            to right, #000 0%, #000 calc(100% - 36px), transparent 100%
+        );
+        mask-image: linear-gradient(
+            to right, #000 0%, #000 calc(100% - 36px), transparent 100%
+        );
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+@contextmanager
+def hscroll_columns(name: str, spec, *, wrap: bool = False, **col_kwargs):
+  with st.container(key=f"hscroll_{name}"):
+    yield st.columns(spec, wrap=wrap, **col_kwargs)
 
 
+## form inputs ##
 with st.form("clan_resources_form"):
   if selected_player == None:
     st.subheader("Choose player you wish to update")
@@ -161,33 +189,33 @@ with st.form("clan_resources_form"):
         value=default_cost,
     )
     
-  s3, s4, s5 = st.columns(3, wrap=False)
   existing_skill_lvl = existing.get("skill_level", "1_0_0")
   ex_L, ex_sl, ex_A = skill_lvl_parse(existing_skill_lvl)
-  with s3:
-    skill_level1 = st.number_input(
+  with hscroll_columns("s3", 3) as (s3, s4, s5): 
+    with s3:
+      skill_level1 = st.number_input(
         "Skill Level",
         min_value=1,
         step=1,
         max_value=150,
         value=ex_L
-    )
-  with s4:
-    skill_level2 = st.number_input(
+      )
+    with s4:
+      skill_level2 = st.number_input(
         "Level Progression",
         min_value=0,
         step=1,
         max_value=1500,
         value=ex_sl
-    )
-  with s5:
-    skill_level3 = st.number_input(
+      )
+    with s5:
+      skill_level3 = st.number_input(
         "Skill Ascensions",
         min_value=0,
         step=1,
         max_value=3,
         value=ex_A
-    )
+      )
   skill_level = f"{int(skill_level1)}_{int(skill_level2)}_{int(skill_level3)}"
 
   with st.expander("Where to find Summon Level, Level Progression & Ascensions", expanded=False):
@@ -199,57 +227,57 @@ with st.form("clan_resources_form"):
 
   st.divider() 
 
-  e1, e2, e3 = st.columns(3, wrap=False)
-  with e1:
-    eggshells = st.number_input(
+  with hscroll_columns("e1", 3) as (e1, e2, e3):
+    with e1:
+      eggshells = st.number_input(
         "Eggshells",
         min_value=0, 
         step=1,
         value=int(existing.get("Eggshells", 0)),
-    )
-  with e2:
-    pets_to_merge = st.number_input(
+      )
+    with e2:
+      pets_to_merge = st.number_input(
         "Mergers Available",
         min_value=0,
         step=1,
         value=int(existing.get("pets_to_merge", 0)),
-    )
-  with e3:
-    egg_summon_chance = st.slider(
+      )
+    with e3:
+      egg_summon_chance = st.slider(
         "Egg Summon Chance",
         min_value=0,
         step=2,
         max_value=50,
         value=int(existing.get("egg_summon_chance", 0)),
-    )
+      )
   
-  e4, e5, e6 = st.columns(3, wrap=False)
   ex_egg_summon_l = existing.get("egg_summon_lvl", "1_0_0")
   ex_e1, ex_e2, ex_e3 = skill_lvl_parse(ex_egg_summon_l)
-  with e4:
-    egg_summon_lvl1 = st.number_input(
+  with hscroll_columns("e4", 3) as (e4, e5, e6):
+    with e4:
+      egg_summon_lvl1 = st.number_input(
         "Egg Summon Lvl",
         min_value=1,
         step=1,
         max_value=150, 
         value=ex_e1
-    )
-  with e5:
-    egg_summon_lvl2 = st.number_input(
+      )
+    with e5:
+      egg_summon_lvl2 = st.number_input(
         "Level Progression",
         min_value=0,
         step=1,
         max_value=473, 
         value=ex_e2
-    )
-  with e6:
-    egg_summon_lvl3 = st.number_input(
+      )
+    with e6:
+      egg_summon_lvl3 = st.number_input(
         "Pet Ascensions",
         min_value=0,
         step=1,
         max_value=3, 
         value=ex_e3
-    )
+      )
   egg_summon_lvl=f"{egg_summon_lvl1}_{egg_summon_lvl2}_{egg_summon_lvl3}"
 
   # existing pet
@@ -273,21 +301,21 @@ with st.form("clan_resources_form"):
       help=_build_skew_help_text(pet_tier),
      # label_visibility="collapsed",
   ) 
-  p1, p2, p3 = st.columns(3, wrap=False)
-  with p1:
-    pet_lvl = st.number_input("Pet level", min_value=1, step=1, max_value=100, value=existing.get("pet_lvl", 1))
-  with p2:
-    pet_dmg = st.text_input(
+  with hscroll_columns("p1", 3) as (p1, p2, p3):
+    with p1:
+      pet_lvl = st.number_input("Pet level", min_value=1, step=1, max_value=100, value=existing.get("pet_lvl", 1))
+    with p2:
+      pet_dmg = st.text_input(
         "Damage (e.g. 69b)",
         value=format_compact_input(existing.get("pet_dmg", 0.0)),
         key=f"pet_dmg_{selected_player}",
-    )
-  with p3:
-    pet_health = st.text_input(
+      )
+    with p3:
+      pet_health = st.text_input(
         "Health (e.g. 552b)",
         value=format_compact_input(existing.get("pet_health", 0.0)),
         key=f"pet_health_{selected_player}",
-    )
+      )
 
   st.divider()
 
@@ -350,33 +378,33 @@ with st.form("clan_resources_form"):
     )
  
 
-  m5, m6, m7 = st.columns(3,wrap=False)
   ex_mount_lvl = existing.get("mount_summon_lvl", "1_0_0") 
   ex_e1, ex_e2, ex_e3 = skill_lvl_parse(ex_mount_lvl)
-  with m5:
-    mount_summon_lvl1 = st.number_input(
+  with hscroll_columns("m5", 3) as (m5, m6, m7):
+    with m5:
+      mount_summon_lvl1 = st.number_input(
         "Mount Summon Lvl",
         min_value=1,
         step=1,
         max_value=150, 
         value=ex_e1
-    )
-  with m6:
-    mount_summon_lvl2 = st.number_input(
+      )
+    with m6:
+      mount_summon_lvl2 = st.number_input(
         "Level Progression",
         min_value=0,
         step=1,
         max_value=620,
         value=ex_e2
-    )
-  with m7:
-    mount_summon_lvl3 = st.number_input(
+      )
+    with m7:
+      mount_summon_lvl3 = st.number_input(
         "Mount Ascensions",
         min_value=0,
         step=1,
         max_value=3,
         value=ex_e3
-    )
+      )
   mount_summon_lvl = f"{mount_summon_lvl1}_{mount_summon_lvl2}_{mount_summon_lvl3}"
 
 
@@ -390,21 +418,22 @@ with st.form("clan_resources_form"):
       required=True,
       wrap=True,
   ) 
-  m8, m9, m10 = st.columns(3, wrap=False)
-  with m8:
-    mount_lvl = st.number_input("Mount level", min_value=1, step=1, max_value=100, value=existing.get("mount_lvl", 1))
-  with m9:
-    mount_dmg = st.text_input(
+
+  with hscroll_columns("m8", 3) as (m8, m9, m10):
+    with m8:
+      mount_lvl = st.number_input("Mount level", min_value=1, step=1, max_value=100, value=existing.get("mount_lvl", 1))
+    with m9:
+      mount_dmg = st.text_input(
         "Damage (e.g. 69b)",
         value=format_compact_input(existing.get("mount_dmg", 0.0)),
         key=f"mount_damage_{selected_player}",
-    )
-  with m10:
-    mount_health = st.text_input(
+      )
+    with m10:
+      mount_health = st.text_input(
         "Health (e.g. 552b)",
         value=format_compact_input(existing.get("mount_health", 0.0)),
         key=f"mount_health_{selected_player}",
-    )
+      )
 
   st.divider()
 
