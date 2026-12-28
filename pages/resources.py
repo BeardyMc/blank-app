@@ -186,7 +186,7 @@ st.markdown(
 @contextmanager
 def hscroll_columns(name: str, spec, *, wrap: bool = False, **col_kwargs):
   with st.container(key=f"hscroll_{name}"):
-    yield st.columns(spec, wrap=wrap, **col_kwargs)
+    yield st.columns(spec, wrap=wrap, gap="xxsmall", **col_kwargs)
 
 
 ## form inputs ##
