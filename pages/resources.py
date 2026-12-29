@@ -226,6 +226,7 @@ with st.form("clan_resources_form"):
     forge_lvl = st.number_input(
         "Forge level", min_value=1, step=1, max_value=50, value=int(existing.get("forge_lvl", 1)))
 
+
   st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
 
   st.markdown(
@@ -294,10 +295,10 @@ with st.form("clan_resources_form"):
         width="stretch",
     )
 
+
   st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
 
-  b3, b4 = st.columns([0.3, 0.7])
-  b4.markdown(
+  st.markdown(
         f"""
         <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
             {img_tag("assets/icon_egg.webp", 28)}
@@ -397,10 +398,10 @@ with st.form("clan_resources_form"):
         key=f"pet_health_{selected_player}",
       )
 
+
   st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
 
-  b5, b6 = st.columns([0.3, 0.7])
-  b6.markdown(
+  st.markdown(
         f"""
         <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
             {img_tag("assets/icon_mounts.webp", 28)}
