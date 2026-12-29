@@ -228,7 +228,7 @@ with st.form("clan_resources_form"):
 
   st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
 
-  b1, b2 = st.columns([0.2, 0.8])
+  b1, b2 = st.columns([0.3, 0.7])
   b2.markdown(
         f"""
         <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
@@ -294,7 +294,18 @@ with st.form("clan_resources_form"):
         width="stretch",
     )
 
-  st.divider() 
+  st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
+
+  b3, b4 = st.columns([0.3, 0.7])
+  b4.markdown(
+        f"""
+        <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
+            {img_tag("assets/icon_egg.webp", 28)}
+            <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Pets</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    ) 
 
   with hscroll_columns("e1", 3) as (e1, e2, e3):
     with e1:
@@ -386,7 +397,18 @@ with st.form("clan_resources_form"):
         key=f"pet_health_{selected_player}",
       )
 
-  st.divider()
+  st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
+
+  b5, b6 = st.columns([0.3, 0.7])
+  b6.markdown(
+        f"""
+        <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
+            {img_tag("assets/icon_mounts.webp", 28)}
+            <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Mounts</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
   m1, m2 = st.columns(2, wrap=False, vertical_alignment="bottom")
   with m1:
