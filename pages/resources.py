@@ -232,7 +232,7 @@ with st.form("clan_resources_form"):
   b2.markdown(
         f"""
         <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
-            {img_tag("assets/icon_skills.png", 28)}
+            {img_tag("assets/icon_skills.webp", 28)}
             <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Skills</span>
         </div>
         """,
