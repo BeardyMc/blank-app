@@ -229,17 +229,14 @@ with st.form("clan_resources_form"):
   st.markdown('<hr style="margin:0.25rem 0;">', unsafe_allow_html=True) 
 
   st.markdown(
-    f"""
-    <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
-        <span style="display:inline-block;width:3rem;flex:0 0 3rem;"></span>
-        {img_tag("assets/icon_skills.webp", 28)}
-        <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Skills1</span>
-    </div>
-    """,
-    unsafe_allow_html=True,
+        f"""
+        <div style="display:flex;align-items:center;gap:0.6rem;margin:0.5rem 0 0.25rem;">
+            {img_tag("assets/icon_skills.webp", 28)}
+            <span style="font-size:1.35rem;font-weight:700;line-height:1.1;">Skills</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
   )
-
-
 
 
 
