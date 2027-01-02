@@ -251,13 +251,15 @@ def best_substats_Lora(timings, N_ls, melee_q):
 
 ### seasonal functions over
 
+
+
+
+# catch bad arrivals
+if not st.session_state.get("arrival"):
+  st.switch_page("streamlit_app.py")
+  st.stop()
+
 st.title("Beardy's Forge Master DPS Optimiser")
-
-if "auth_slot" not in st.session_state or not st.session_state.auth_slot:
-    st.warning("Please unlock the app first.")
-    st.stop()
-
-
 
 # Pull timings from github file
 # Repo root from pages/dps_optimiser.py -> <repo_root>/data/timings.json
