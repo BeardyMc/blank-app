@@ -116,6 +116,11 @@ pages = [
         icon="🪙",
     ),
     st.Page(
+        "pages/dps_optimiser.py", 
+        title="DPS Optimiser", 
+        icon="⚔️", 
+    ),
+    st.Page(
         "pages/roster_editor.py",
         title="Roster Editor",
         icon="✏️",
